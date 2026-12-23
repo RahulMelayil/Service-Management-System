@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "ServiceDesk Engineer",
+    "slug": "servicedesk-engineer",
+    "scheme": "sdengineer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "android": { "package": "com.yourcompany.servicedesk.engineer" },
+    "ios": { "bundleIdentifier": "com.yourcompany.servicedesk.engineer", "supportsTablet": false },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-location", { "locationWhenInUsePermission": "Your location is recorded when you check in at a customer site." }],
+      ["expo-image-picker", { "cameraPermission": "The camera is used to photograph equipment, work done and bills." }],
+      "expo-notifications"
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}
