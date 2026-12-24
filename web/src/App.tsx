@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { CssBaseline, GlobalStyles, ThemeProvider, createTheme } from '@mui/material';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
