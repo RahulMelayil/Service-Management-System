@@ -9,7 +9,13 @@ async function bootstrap() {
   app.set('trust proxy', 1); // real client IP behind Caddy/nginx, needed for rate limiting
   app.use(json({ limit: '5mb' })); // signature images can be big
   app.setGlobalPrefix('api/v1');
-  app.enableCors({ origin: (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',') });
+  app.enableCors({
+  origin: (
+    process.env.CORS_ORIGINS ??
+    'http://localhost:5173,https://rahulmelayil.github.io'
+  ).split(','),
+  credentials: true,
+});
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
