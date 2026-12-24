@@ -110,7 +110,7 @@ export default function App() {
         }}
       />
       <AuthProvider>
-        <BrowserRouter>
+        <BrowserRouter basename="/Service-Management-System">
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/customer" element={<CustomerPortalPage />} />
