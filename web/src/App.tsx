@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter , Route, Routes } from 'react-router-dom';
 import { CssBaseline, GlobalStyles, ThemeProvider, createTheme } from '@mui/material';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
@@ -110,7 +110,7 @@ export default function App() {
         }}
       />
       <AuthProvider>
-        <BrowserRouter basename="/Service-Management-System">
+        <HashRouter  basename="/Service-Management-System">
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/customer" element={<CustomerPortalPage />} />
@@ -152,7 +152,7 @@ export default function App() {
               <Route path="audit" element={<RequireAuth roles={['SUPER_ADMIN']}><AuditLogPage /></RequireAuth>} />
             </Route>
           </Routes>
-        </BrowserRouter>
+        </HashRouter >
       </AuthProvider>
     </ThemeProvider>
   );
