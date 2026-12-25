@@ -70,8 +70,14 @@ api.interceptors.response.use(
       }
       // No way to renew the session: forget it completely, otherwise the login page sees the stored user, bounces back to the app, and the page reloads forever.
       clearSession();
-      const here = window.location.pathname;
-      if (here !== '/login' && here !== '/customer') window.location.href = here.startsWith('/customer') ? '/customer' : '/login';
+
+const here = window.location.hash.slice(1);
+
+if (here !== '/login' && here !== '/customer') {
+  window.location.hash = here.startsWith('/customer')
+    ? '/customer'
+    : '/login';
+}
     }
     return Promise.reject(error);
   },
