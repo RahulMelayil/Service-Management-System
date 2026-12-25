@@ -110,7 +110,7 @@ export default function App() {
         }}
       />
       <AuthProvider>
-        <HashRouter  basename="/Service-Management-System">
+        <HashRouter>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/customer" element={<CustomerPortalPage />} />
