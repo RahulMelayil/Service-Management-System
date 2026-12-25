@@ -57,22 +57,41 @@ async function refreshAccessToken(): Promise<string | null> {
 api.interceptors.response.use(
   (r) => r,
   async (error: AxiosError) => {
-    const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
-    if (error.response?.status === 401 && original && !original._retry && !original.url?.startsWith('/auth/')) {
+    const original = error.config as
+      | (InternalAxiosRequestConfig & { _retry?: boolean })
+      | undefined;
+
+    if (
+      error.response?.status === 401 &&
+      original &&
+      !original._retry &&
+      !original.url?.startsWith('/auth/')
+    ) {
       original._retry = true;
+
       refreshing ??= refreshAccessToken().finally(() => {
         refreshing = null;
       });
+
       const token = await refreshing;
+
       if (token) {
         original.headers.Authorization = `Bearer ${token}`;
         return api(original);
       }
-      // No way to renew the session: forget it completely, otherwise the login page sees the stored user, bounces back to the app, and the page reloads forever.
+
+      // Clear the session and redirect using HashRouter.
       clearSession();
-      const here = window.location.pathname;
-      if (here !== '/login' && here !== '/customer') window.location.href = here.startsWith('/customer') ? '/customer' : '/login';
+
+      const here = window.location.hash.slice(1);
+
+      if (here !== '/login' && here !== '/customer') {
+        window.location.hash = here.startsWith('/customer')
+          ? '/customer'
+          : '/login';
+      }
     }
+
     return Promise.reject(error);
   },
 );
