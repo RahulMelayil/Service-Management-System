@@ -86,7 +86,7 @@ export function DocumentView({ doc }: { doc: DocData }) {
       <Box sx={{ border: line, borderTop: `4px solid ${PURPLE}`, position: 'relative', overflow: 'hidden', borderRadius: '2px' }}>
         {/* company */}
         <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, p: 1.75, minHeight: 120, bgcolor: TINT }}>
-          <Box><OptionalImage src="/logo.png" alt="" height={70} /></Box>
+          <Box><OptionalImage src={`${import.meta.env.BASE_URL}logo.png`} alt="" height={70} /></Box>
           <Box sx={{ textAlign: 'right' }}>
             <Typography sx={{ fontSize: 25, fontWeight: 800, lineHeight: 1.2, color: DEEP }}>{co.name}</Typography>
             <Typography sx={{ fontSize: 12.5 }}>{co.address}</Typography>

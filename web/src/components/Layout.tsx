@@ -54,7 +54,7 @@ function SidebarBrand() {
   if (missing) return <Typography variant="h6" noWrap sx={{ color: '#fff', fontSize: '1.05rem' }}>ServiceDesk Pro</Typography>;
   return (
     <Box sx={{ bgcolor: '#fff', borderRadius: 1.5, px: 1, py: 0.5, display: 'flex' }}>
-      <Box component="img" src="/logo.png" alt="Company logo" onError={() => setMissing(true)} sx={{ height: 30, maxWidth: 170, objectFit: 'contain', display: 'block' }} />
+      <Box component="img"src={`${import.meta.env.BASE_URL}logo.png`} alt="Company logo" onError={() => setMissing(true)} sx={{ height: 30, maxWidth: 170, objectFit: 'contain', display: 'block' }} />
     </Box>
   );
 }

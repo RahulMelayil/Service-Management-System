@@ -80,7 +80,7 @@ export default function TicketReceiptPage() {
 
         <Box sx={{ border: line, borderTop: `4px solid ${PURPLE}`, borderRadius: '2px', overflow: 'hidden' }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, p: 1.75, bgcolor: TINT }}>
-            <Box><OptionalImage src="/logo.png" height={64} /></Box>
+            <Box><OptionalImage src={`${import.meta.env.BASE_URL}logo.png`} height={64} /></Box>
             <Box sx={{ textAlign: 'right' }}>
               <Typography sx={{ fontSize: 23, fontWeight: 800, lineHeight: 1.2, color: DEEP }}>{co.name}</Typography>
               <Typography sx={{ fontSize: 12.5 }}>{co.address}</Typography>
