@@ -37,7 +37,7 @@ function Logo() {
     return <Typography sx={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.3, color: BRAND.navy }}>ServiceDesk Pro</Typography>;
   }
   return (
-    <Box component="img" src="/logo.png" alt="Company logo" onError={() => setMissing(true)}
+    <Box component="img" src={`${import.meta.env.BASE_URL}logo.png`} alt="Company logo" onError={() => setMissing(true)}
       sx={{ height: { xs: 40, md: 60 }, maxWidth: 260, objectFit: 'contain', objectPosition: 'left', display: 'block' }} />
   );
 }
