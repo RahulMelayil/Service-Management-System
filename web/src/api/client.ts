@@ -1,7 +1,7 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import type { SessionUser } from './types';
 
-export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api/v1';
+export const API_URL: string = import.meta.env.VITE_API_URL ?? 'https://service-management-api-lxbp.onrender.com/api/v1';
 
 export const api = axios.create({ baseURL: API_URL });
 
