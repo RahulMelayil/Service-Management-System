@@ -12,9 +12,7 @@ export class PrismaService
   constructor(configService: ConfigService) {
     const adapter = new PrismaPg({
       connectionString: configService.getOrThrow<string>('DATABASE_URL'),
-      ssl: {
-        rejectUnauthorized: false,
-      },
+      ssl: false,
     });
 
     super({ adapter });
