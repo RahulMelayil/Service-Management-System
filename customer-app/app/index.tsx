@@ -37,7 +37,6 @@ export default function MyRequests() {
       <Stack.Screen options={{
         headerRight: () => (
           <View style={{ flexDirection: 'row', gap: 16 }}>
-            <Text style={{ color: '#fff', fontWeight: '600' }} onPress={() => router.push('/invoices')}>Invoices</Text>
             <Text style={{ color: '#fff', fontWeight: '600' }} onPress={logout}>Logout</Text>
           </View>
         ),

@@ -11,21 +11,13 @@ import NewTicketPage from './pages/NewTicketPage';
 import TicketDetailPage from './pages/TicketDetailPage';
 import CustomersPage from './pages/CustomersPage';
 import CustomerDetailPage from './pages/CustomerDetailPage';
-import SparesPage from './pages/SparesPage';
 import UsersPage from './pages/UsersPage';
-import InvoicesPage from './pages/InvoicesPage';
-import InvoiceDetailPage from './pages/InvoiceDetailPage';
-import NewSalesInvoicePage from './pages/NewSalesInvoicePage';
-import MyInvoicesPage from './pages/MyInvoicesPage';
 import ReportsPage from './pages/ReportsPage';
 import TadaListPage from './pages/TadaListPage';
 import TadaDetailPage from './pages/TadaDetailPage';
 import TadaPolicyPage from './pages/TadaPolicyPage';
 import AmcPage from './pages/AmcPage';
 import MyBranchesPage from './pages/MyBranchesPage';
-import DealersPage from './pages/DealersPage';
-import PurchasesPage from './pages/PurchasesPage';
-import NewPurchasePage from './pages/NewPurchasePage';
 import EstimatesPage from './pages/EstimatesPage';
 import NewEstimatePage from './pages/NewEstimatePage';
 import EstimateDetailPage from './pages/EstimateDetailPage';
@@ -103,7 +95,7 @@ export default function App() {
         styles={{
           '@media print': {
             '.no-print': { display: 'none !important' },
-            '*': { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }, // keep the colours on invoices and estimates
+            '*': { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }, // keep the colours on estimates and receipts
             body: { background: '#fff' },
             main: { padding: '0 !important' },
           },
@@ -127,19 +119,10 @@ export default function App() {
               <Route path="visits" element={<RequireAuth module="visits"><VisitsPage /></RequireAuth>} />
               <Route path="customers" element={<RequireAuth module="customers"><CustomersPage /></RequireAuth>} />
               <Route path="customers/:id" element={<RequireAuth module="customers"><CustomerDetailPage /></RequireAuth>} />
-              <Route path="spares" element={<RequireAuth module="spares"><SparesPage /></RequireAuth>} />
-              <Route path="dealers" element={<RequireAuth module="dealers"><DealersPage /></RequireAuth>} />
-              <Route path="purchases" element={<RequireAuth module="purchases"><PurchasesPage /></RequireAuth>} />
-              <Route path="purchases/new" element={<RequireAuth module="purchases"><NewPurchasePage /></RequireAuth>} />
               <Route path="estimates" element={<RequireAuth module="estimates"><EstimatesPage /></RequireAuth>} />
               <Route path="estimates/new" element={<RequireAuth module="estimates"><NewEstimatePage /></RequireAuth>} />
               <Route path="estimates/:id/edit" element={<RequireAuth module="estimates"><NewEstimatePage /></RequireAuth>} />
               <Route path="estimates/:id" element={<RequireAuth module="estimates"><EstimateDetailPage /></RequireAuth>} />
-              <Route path="invoices" element={<RequireAuth module="invoices"><InvoicesPage /></RequireAuth>} />
-              <Route path="invoices/new" element={<RequireAuth module="invoices"><NewSalesInvoicePage /></RequireAuth>} />
-              <Route path="invoices/:id/edit" element={<RequireAuth module="invoices"><NewSalesInvoicePage /></RequireAuth>} />
-              <Route path="invoices/:id" element={<InvoiceDetailPage />} />
-              <Route path="my-invoices" element={<RequireAuth module="myInvoices"><MyInvoicesPage /></RequireAuth>} />
               <Route path="my-branches" element={<RequireAuth module="myBranches"><MyBranchesPage /></RequireAuth>} />
               <Route path="amc" element={<RequireAuth module="amc"><AmcPage /></RequireAuth>} />
               <Route path="reports" element={<RequireAuth module="reports"><ReportsPage /></RequireAuth>} />

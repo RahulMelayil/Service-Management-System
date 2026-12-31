@@ -26,11 +26,12 @@ const HINT: Partial<Record<PaymentMode, string>> = {
 /**
  * One receipt paid in several ways: add a row per method (cash, UPI / GPay, cheque ...) and give the amount for each.
  * `due` is the most that can be taken; the form shows what has been entered and what is left.
+ * Leave it out when the bill is in another application: any amount can then be entered.
  */
-export function PaymentSplit({ rows, onChange, due, modes }: { rows: PayRow[]; onChange: (rows: PayRow[]) => void; due: number; modes?: PaymentMode[] }) {
+export function PaymentSplit({ rows, onChange, due, modes }: { rows: PayRow[]; onChange: (rows: PayRow[]) => void; due?: number; modes?: PaymentMode[] }) {
   const options = modes ? MODE_OPTIONS.filter((m) => modes.includes(m.value)) : MODE_OPTIONS;
   const total = payRowsTotal(rows);
-  const left = Math.round((due - total) * 100) / 100;
+  const left = due === undefined ? 0 : Math.round((due - total) * 100) / 100;
   const set = (i: number, patch: Partial<PayRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const usedModes = new Set(rows.map((r) => r.mode));
 
@@ -43,7 +44,7 @@ export function PaymentSplit({ rows, onChange, due, modes }: { rows: PayRow[]; o
     <Box sx={{ display: 'grid', gap: 1.5 }}>
       {rows.map((r, i) => {
         const others = payRowsTotal(rows.filter((_, j) => j !== i));
-        const rest = Math.round((due - others) * 100) / 100;
+        const rest = due === undefined ? 0 : Math.round((due - others) * 100) / 100;
         return (
           <Box key={i} sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr 1fr', sm: '1.1fr 1fr 1.3fr auto' }, alignItems: 'center' }}>
             <TextField select label="Paid by" value={r.mode} onChange={(e) => set(i, { mode: e.target.value as PaymentMode })}>
@@ -69,8 +70,8 @@ export function PaymentSplit({ rows, onChange, due, modes }: { rows: PayRow[]; o
         <Button size="small" startIcon={<AddIcon />} onClick={addRow} disabled={rows.length >= 8}>Add another method</Button>
         <Box sx={{ flexGrow: 1 }} />
         <Typography variant="body2" color={left < -0.009 ? 'error' : 'text.secondary'} sx={{ textAlign: 'right' }}>
-          Received <b>{fmtMoney(total)}</b> of {fmtMoney(due)}
-          {left < -0.009 ? ` · ${fmtMoney(-left)} too much` : left > 0.009 ? ` · ${fmtMoney(left)} still to pay` : ' · fully paid'}
+          Received <b>{fmtMoney(total)}</b>{due === undefined ? '' : ` of ${fmtMoney(due)}`}
+          {due === undefined ? '' : left < -0.009 ? ` · ${fmtMoney(-left)} too much` : left > 0.009 ? ` · ${fmtMoney(left)} still to pay` : ' · fully paid'}
         </Typography>
       </Box>
     </Box>

@@ -8,7 +8,7 @@ const COLORS: Record<TicketStatus, 'default' | 'info' | 'primary' | 'warning' | 
   IN_PROGRESS: 'warning',
   ON_HOLD: 'secondary',
   CLOSED: 'success',
-  INVOICED: 'success',
+  INVOICED: 'success', // closed, from when job cards were made here
   CANCELLED: 'default',
 };
 
@@ -19,5 +19,5 @@ export function PaymentTag({ state }: { state?: 'PENDING' | 'COLLECTED' | null }
 }
 
 export function StatusChip({ status }: { status: TicketStatus }) {
-  return <Chip size="small" color={COLORS[status]} label={label(status)} variant={status === 'INVOICED' ? 'outlined' : 'filled'} />;
+  return <Chip size="small" color={COLORS[status]} label={label(status === 'INVOICED' ? 'CLOSED' : status)} />;
 }

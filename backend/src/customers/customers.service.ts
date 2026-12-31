@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { PrismaService } from '../prisma/prisma.service.js';
 import { pageArgs } from '../common/pagination.js';
 import type { AuthUser } from '../common/types.js';
-import { billingStatus, overdueWhere } from '../invoices/credit.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
@@ -84,16 +83,8 @@ export class CustomersService {
       this.prisma.customer.count({ where }),
     ]);
 
-    // which customers on this page are blocked for overdue invoices
-    const blocked = await this.prisma.invoice.groupBy({
-      by: ['customerId'],
-      where: { customerId: { in: rows.map((c) => c.id) }, ...overdueWhere() },
-    });
-    const blockedIds = new Set(blocked.map((b) => b.customerId));
-
     const items = rows.map((c) => ({
       ...c,
-      billingBlocked: blockedIds.has(c.id),
       canDelete: c._count.tickets === 0 && c._count.invoices === 0 && c._count.amcContracts === 0,
     }));
     return { items, total, page, limit };
@@ -118,7 +109,6 @@ export class CustomersService {
     const { _count, ...rest } = customer;
     return {
       ...rest,
-      billing: await billingStatus(this.prisma, id),
       canDelete: _count.tickets === 0 && _count.invoices === 0 && _count.amcContracts === 0,
       usage: _count,
     };

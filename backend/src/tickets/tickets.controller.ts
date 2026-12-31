@@ -4,7 +4,6 @@ import { TicketsService } from './tickets.service.js';
 import { AssignmentService } from './assignment.service.js';
 import {
   AddChargeDto,
-  AddSpareDto,
   ApproveHandoverDto,
   AssignTicketDto,
   CloseTicketDto,
@@ -85,22 +84,6 @@ export class TicketsController {
   @Roles('SERVICE_HEAD', 'ENGINEER')
   changeStatus(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateStatusDto, @CurrentUser() user: AuthUser) {
     return this.tickets.changeStatus(id, dto, user);
-  }
-
-  @Post(':id/spares')
-  @Roles('SERVICE_HEAD', 'ENGINEER')
-  addSpare(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AddSpareDto, @CurrentUser() user: AuthUser) {
-    return this.tickets.addSpare(id, dto, user);
-  }
-
-  @Delete(':id/spares/:lineId')
-  @Roles('SERVICE_HEAD', 'ENGINEER')
-  removeSpare(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Param('lineId', ParseUUIDPipe) lineId: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.tickets.removeSpare(id, lineId, user);
   }
 
   @Post(':id/charges')

@@ -40,11 +40,6 @@ export class ReportsController {
     return this.send(await this.reports.customerSalesService(parseRange(q.from, q.to), q.period, q.customerId), q, res);
   }
 
-  @Get('spares-consumption')
-  async spares(@Query() q: RangeQuery, @Res({ passthrough: true }) res: Response) {
-    return this.send(await this.reports.sparesConsumption(parseRange(q.from, q.to)), q, res);
-  }
-
   @Get('engineer-collections')
   async engineerCollections(@Query() q: RangeQuery, @Res({ passthrough: true }) res: Response) {
     return this.send(await this.reports.engineerCollections(parseRange(q.from, q.to)), q, res);

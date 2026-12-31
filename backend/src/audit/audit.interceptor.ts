@@ -12,14 +12,14 @@ interface Kind {
 }
 
 /** Every POST that edits something (as opposed to creating it). PATCH, PUT and DELETE are always logged. */
-const EDIT_ACTIONS = new Set(['cancel', 'reset-password', 'adjust-stock', 'assign', 'auto-assign', 'renew', 'convert', 'change-password', 'approve', 'reject', 'close']);
+const EDIT_ACTIONS = new Set(['cancel', 'reset-password', 'assign', 'auto-assign', 'renew', 'convert', 'change-password', 'approve', 'reject', 'close']);
 const SKIP_FIRST = new Set(['devices', 'notifications']); // push tokens and read-marks are housekeeping, not business edits
 const IGNORE_FIELDS = new Set(['updatedAt', 'createdAt', 'passwordHash']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const str = (v: unknown) => (v == null ? '' : String(v));
 
-/** A value as it should be compared and stored: dates as ISO text, money as text, invoice lines as readable strings. */
+/** A value as it should be compared and stored: dates as ISO text, money as text, estimate lines as readable strings. */
 function norm(key: string, v: unknown): unknown {
   if (v instanceof Date) return v.toISOString();
   if (key === 'items' && Array.isArray(v)) {
@@ -74,11 +74,7 @@ export class AuditInterceptor implements NestInterceptor {
       'customer-branches': { entity: 'Customer branch', load: (id) => p.customerBranch.findUnique({ where: { id } }), label: (r) => str(r.name) },
       assets: { entity: 'Customer asset', load: (id) => p.customerAsset.findUnique({ where: { id } }), label: (r) => str(r.serialNo) || str(r.id).slice(0, 8) },
       users: { entity: 'User', load: (id) => p.user.findUnique({ where: { id } }), label: (r) => `${str(r.name)} (${str(r.mobile)})` },
-      invoices: { entity: 'Invoice', load: (id) => p.invoice.findUnique({ where: { id }, include: { items: true } }), label: (r) => str(r.invoiceNo) },
       estimates: { entity: 'Estimate', load: (id) => p.estimate.findUnique({ where: { id }, include: { items: true } }), label: (r) => str(r.estimateNo) },
-      dealers: { entity: 'Dealer', load: (id) => p.dealer.findUnique({ where: { id } }), label: (r) => str(r.name) },
-      purchases: { entity: 'Purchase invoice', load: (id) => p.purchaseInvoice.findUnique({ where: { id } }), label: (r) => str(r.invoiceNo) },
-      'spare-parts': { entity: 'Spare part', load: (id) => p.sparePart.findUnique({ where: { id } }), label: (r) => `${str(r.partNo)} ${str(r.name)}` },
       products: { entity: 'Product', load: (id) => p.product.findUnique({ where: { id } }), label: (r) => `${str(r.brand)} ${str(r.model)}` },
       'tada/policies': { entity: 'TA/DA policy', load: (id) => p.taDaPolicy.findUnique({ where: { id } }), label: (r) => str(r.grade) },
       'tada/claims': { entity: 'TA/DA claim', load: (id) => p.taDaClaim.findUnique({ where: { id } }), label: (r) => str(r.claimNo) },

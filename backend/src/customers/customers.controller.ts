@@ -27,13 +27,13 @@ export class CustomersController {
     return this.customers.create(dto, user);
   }
 
-  @RequireModule('customers', 'newTicket', 'estimates', 'invoices', 'amc')
+  @RequireModule('customers', 'newTicket', 'estimates', 'amc')
   @Get('customers')
   findAll(@Query() q: ListCustomersQuery) {
     return this.customers.findAll(q);
   }
 
-  @RequireModule('customers', 'newTicket', 'estimates', 'invoices', 'amc')
+  @RequireModule('customers', 'newTicket', 'estimates', 'amc')
   @Get('customers/:id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.customers.findOne(id);
@@ -52,7 +52,7 @@ export class CustomersController {
 
   // ---------- branches ----------
 
-  @RequireModule('customers', 'newTicket', 'estimates', 'invoices', 'amc')
+  @RequireModule('customers', 'newTicket', 'estimates', 'amc')
   @Get('customers/:id/branches')
   branches(@Param('id', ParseUUIDPipe) id: string) {
     return this.customers.listBranches(id);
@@ -76,7 +76,7 @@ export class CustomersController {
 
   // ---------- sections / departments: anyone picking a customer can see them, only the Service head adds or edits ----------
 
-  @RequireModule('customers', 'newTicket', 'estimates', 'invoices', 'amc')
+  @RequireModule('customers', 'newTicket', 'estimates', 'amc')
   @Get('customers/:id/sections')
   sections(@Param('id', ParseUUIDPipe) id: string) {
     return this.customers.listSections(id);

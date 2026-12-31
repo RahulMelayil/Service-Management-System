@@ -51,7 +51,6 @@ export default function EstimatesPage() {
                 <TableCell>
                   <Chip size="small" color={ESTIMATE_COLOR[e.status]} label={e.status === 'LOST' ? 'Not converted' : label(e.status)} />
                   {e.status === 'LOST' && e.lostReason && <Typography variant="caption" color="text.secondary" display="block">{e.lostReason}</Typography>}
-                  {e.invoice && <Typography component="span" variant="caption" sx={{ ml: 1 }}>{e.invoice.invoiceNo}</Typography>}
                 </TableCell>
               </TableRow>
             ))}

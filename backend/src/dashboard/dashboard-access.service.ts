@@ -44,7 +44,7 @@ export class DashboardAccessService {
     if (!CONFIGURABLE_ROLES.includes(role)) throw new BadRequestException('The Super admin always sees the whole dashboard');
     if (!ALL_SECTIONS.includes(section as SectionKey)) throw new BadRequestException('Unknown dashboard section');
     if (role === 'CUSTOMER' && allowed && !CUSTOMER_SECTIONS.includes(section as SectionKey)) {
-      throw new BadRequestException('Customers can only be shown their own requests and invoices, never company-wide figures');
+      throw new BadRequestException('Customers can only be shown their own requests, never company-wide figures');
     }
     await this.prisma.dashboardAccess.upsert({
       where: { role_section: { role, section } },

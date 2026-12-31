@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ModuleAccessService } from '../access/module-access.service.js';
-import { D, money } from '../common/money.js';
 import { istDate } from '../common/dates.js';
-import { overdueWhere } from '../invoices/credit.js';
-import { overduePurchaseWhere } from '../purchasing/overdue.js';
 import type { AuthUser } from '../common/types.js';
 import type { ModuleKey } from '../access/modules.js';
 
@@ -42,14 +39,7 @@ export class AlertsService {
     const out: Alert[] = [];
     const add = (a: Alert) => { if (a.count > 0) out.push(a); };
 
-    if (user.role === 'CUSTOMER') {
-      if (can('myInvoices')) {
-        const late = await this.prisma.invoice.findMany({ where: { customer: { userId: user.id }, ...overdueWhere() }, select: { total: true, amountPaid: true } });
-        const amount = money(late.reduce((s, i) => s.plus(i.total).minus(i.amountPaid), D(0)));
-        add({ id: 'my-overdue', severity: 'error', title: 'Payment overdue', detail: `${plural(late.length, 'job card')} past the due date, ₹${amount} to pay`, count: late.length, link: '/my-invoices' });
-      }
-      return out;
-    }
+    if (user.role === 'CUSTOMER') return out;
 
     // ---- service requests ----
     if (user.role === 'ENGINEER') {
@@ -90,43 +80,6 @@ export class AlertsService {
       ]);
       add({ id: 'centre-late', severity: 'error', title: 'Parts overdue from service centres', detail: plural(late, 'part') + ' past the date the centre promised', count: late, link: '/service-centres?view=atCentre' });
       add({ id: 'centre-long', severity: 'warning', title: 'Parts away for over 2 weeks', detail: plural(long, 'part') + ' still at a service centre', count: long, link: '/service-centres?view=atCentre' });
-    }
-
-    // ---- money owed to us ----
-    if (can('invoices')) {
-      const [late, blocked] = await Promise.all([
-        this.prisma.invoice.findMany({ where: overdueWhere(), select: { total: true, amountPaid: true } }),
-        this.prisma.invoice.groupBy({ by: ['customerId'], where: overdueWhere() }),
-      ]);
-      const amount = money(late.reduce((s, i) => s.plus(i.total).minus(i.amountPaid), D(0)));
-      add({
-        id: 'inv-overdue', severity: 'error', title: 'Customer payments overdue',
-        detail: `${plural(late.length, 'job card')}, ₹${amount}. Billing is blocked for ${plural(blocked.length, 'customer')}`,
-        count: late.length, link: '/invoices?payment=overdue',
-      });
-    }
-
-    // ---- money we owe ----
-    if (can('purchases')) {
-      const [late, soon] = await Promise.all([
-        this.prisma.purchaseInvoice.findMany({ where: overduePurchaseWhere(), select: { total: true, amountPaid: true } }),
-        this.prisma.purchaseInvoice.findMany({ where: { status: { in: ['UNPAID', 'PARTIAL'] }, dueDate: { gte: today, lte: istDate(3) } }, select: { total: true, amountPaid: true } }),
-      ]);
-      const owed = (rows: { total: any; amountPaid: any }[]) => money(rows.reduce((s, i) => s.plus(i.total).minus(i.amountPaid), D(0)));
-      add({ id: 'dealer-overdue', severity: 'error', title: 'Payments to dealers overdue', detail: `${plural(late.length, 'invoice')}, ₹${owed(late)} past the credit period`, count: late.length, link: '/purchases?payment=overdue' });
-      add({ id: 'dealer-soon', severity: 'warning', title: 'Dealer payments due in 3 days', detail: `${plural(soon.length, 'invoice')}, ₹${owed(soon)}`, count: soon.length, link: '/purchases?payment=unpaid' });
-    }
-
-    // ---- stock ----
-    if (can('spares') || can('purchases')) {
-      const low = await this.prisma.sparePart.findMany({ where: { stockQty: { lte: this.prisma.sparePart.fields.minStock } }, select: { name: true, stockQty: true }, orderBy: { stockQty: 'asc' } });
-      const out = low.filter((p) => p.stockQty === 0).length;
-      const names = low.slice(0, 3).map((p) => `${p.name} (${p.stockQty})`).join(', ');
-      add({
-        id: 'low-stock', severity: out > 0 ? 'error' : 'warning', title: 'Purchase needed: spare parts at minimum stock',
-        detail: `${plural(low.length, 'part')} at or below the minimum${out ? `, ${out} out of stock` : ''}: ${names}${low.length > 3 ? '…' : ''}`,
-        count: low.length, link: '/spares?lowStock=1',
-      });
     }
 
     // ---- AMC ----

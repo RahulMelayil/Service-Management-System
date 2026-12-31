@@ -26,7 +26,6 @@ function Gate() {
       <Stack.Screen name="index" options={{ title: 'My service requests' }} />
       <Stack.Screen name="new" options={{ title: 'New request' }} />
       <Stack.Screen name="request/[id]" options={{ title: 'Request' }} />
-      <Stack.Screen name="invoices" options={{ title: 'My invoices' }} />
     </Stack>
   );
 }

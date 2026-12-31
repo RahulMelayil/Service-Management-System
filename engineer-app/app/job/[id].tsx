@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, Image, Linking, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Linking, Modal, ScrollView, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
@@ -16,13 +16,11 @@ interface Ticket {
   problem: string;
   customer: { name: string; mobile: string; address: string | null; city: string | null };
   asset: { serialNo: string | null; product: { brand: string; model: string; category: string } } | null;
-  spares: { id: string; qty: number; unitPrice: string; chargeable: boolean; sparePart: { name: string } }[];
   charges: { id: string; type: string; description: string | null; amount: string }[];
   totals: { total: number; paid: number; balance: number };
 }
 interface Visit { id: string; checkInAt: string; checkOutAt: string | null }
 interface Attachment { id: string; kind: string; mimeType: string }
-interface Spare { id: string; name: string; partNo: string; unitPrice: string; stockQty: number }
 
 async function position() {
   const { status } = await Location.requestForegroundPermissionsAsync();
@@ -39,9 +37,7 @@ export default function Job() {
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [token, setToken] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
-  const [modal, setModal] = useState<'' | 'spare' | 'charge' | 'hold'>('');
-  const [spares, setSpares] = useState<Spare[]>([]);
-  const [spareSearch, setSpareSearch] = useState('');
+  const [modal, setModal] = useState<'' | 'charge' | 'hold'>('');
   const [chargeAmount, setChargeAmount] = useState('');
   const [chargeNote, setChargeNote] = useState('');
   const [holdReason, setHoldReason] = useState('');
@@ -137,23 +133,16 @@ export default function Job() {
         </Card>
 
         <Card>
-          <Text style={s.h2}>Spares & charges</Text>
-          {t.spares.map((sp) => (
-            <View key={sp.id} style={[s.row, { justifyContent: 'space-between', marginBottom: 4 }]}>
-              <Text style={[s.text, { flex: 1 }]}>{sp.qty} × {sp.sparePart.name}{sp.chargeable ? '' : ' (free)'}</Text>
-              {working && <Text style={{ color: C.danger }} onPress={() => act('del', () => api(`/tickets/${id}/spares/${sp.id}`, { method: 'DELETE' }))}>Remove</Text>}
-            </View>
-          ))}
+          <Text style={s.h2}>Service charges</Text>
           {t.charges.map((ch) => (
             <View key={ch.id} style={[s.row, { justifyContent: 'space-between', marginBottom: 4 }]}>
               <Text style={[s.text, { flex: 1 }]}>{nice(ch.type)}{ch.description ? ` – ${ch.description}` : ''}: {money(ch.amount)}</Text>
               {working && <Text style={{ color: C.danger }} onPress={() => act('del', () => api(`/tickets/${id}/charges/${ch.id}`, { method: 'DELETE' }))}>Remove</Text>}
             </View>
           ))}
-          <Text style={[s.text, { fontWeight: '700', marginTop: 6 }]}>Total incl. GST: {money(t.totals.total)}</Text>
+          <Text style={[s.text, { fontWeight: '700', marginTop: 6 }]}>Total: {money(t.totals.total)}</Text>
           {working && (
             <View style={s.row}>
-              <Btn title="Add spare" outline onPress={async () => { setModal('spare'); setSpares(await api<Spare[]>('/spare-parts')); }} />
               <Btn title="Add charge" outline onPress={() => setModal('charge')} />
             </View>
           )}
@@ -186,30 +175,6 @@ export default function Job() {
           </View>
         )}
       </ScrollView>
-
-      {/* add spare */}
-      <Modal visible={modal === 'spare'} animationType="slide" onRequestClose={() => setModal('')}>
-        <View style={[s.screen, { paddingTop: 48 }]}>
-          <View style={{ paddingHorizontal: 12 }}>
-            <Field label="Search spare" value={spareSearch} onChangeText={setSpareSearch} />
-          </View>
-          <FlatList
-            data={spares.filter((x) => `${x.name} ${x.partNo}`.toLowerCase().includes(spareSearch.toLowerCase()))}
-            keyExtractor={(x) => x.id}
-            renderItem={({ item }) => (
-              <Pressable
-                disabled={item.stockQty <= 0}
-                style={[s.card, item.stockQty <= 0 && { opacity: 0.4 }]}
-                onPress={() => { setModal(''); void act('spare', () => api(`/tickets/${id}/spares`, { method: 'POST', body: { sparePartId: item.id, qty: 1 } })); }}
-              >
-                <Text style={s.text}>{item.name}</Text>
-                <Text style={s.muted}>{item.partNo} · {money(item.unitPrice)} · stock {item.stockQty}</Text>
-              </Pressable>
-            )}
-          />
-          <View style={{ padding: 12 }}><Btn title="Cancel" outline onPress={() => setModal('')} /></View>
-        </View>
-      </Modal>
 
       {/* add charge */}
       <Modal visible={modal === 'charge'} transparent animationType="fade" onRequestClose={() => setModal('')}>

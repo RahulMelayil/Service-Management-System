@@ -58,7 +58,6 @@ export default function CustomersPage() {
               <TableRow key={c.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/customers/${c.id}`)}>
                 <TableCell>
                   {c.name}
-                  {c.billingBlocked && <Chip size="small" color="error" label="Billing blocked" sx={{ ml: 1 }} />}
                 </TableCell>
                 <TableCell>{c.mobile}</TableCell>
                 <TableCell>{c.city ?? '—'}</TableCell>
@@ -70,7 +69,7 @@ export default function CustomersPage() {
                 {isAdmin && (
                   <TableCell align="right" onClick={(e) => e.stopPropagation()} sx={{ whiteSpace: 'nowrap' }}>
                     <Tooltip title="Edit"><IconButton size="small" onClick={() => setEditing(c)}><EditIcon fontSize="small" /></IconButton></Tooltip>
-                    <Tooltip title={c.canDelete ? 'Delete' : 'Has requests, job cards or AMC contracts, so it cannot be deleted'}>
+                    <Tooltip title={c.canDelete ? 'Delete' : 'Has requests, past job cards or AMC contracts, so it cannot be deleted'}>
                       <span>
                         <IconButton size="small" color="error" disabled={!c.canDelete} onClick={() => remove(c)}><DeleteIcon fontSize="small" /></IconButton>
                       </span>

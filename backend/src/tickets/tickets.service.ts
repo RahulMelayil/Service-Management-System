@@ -5,8 +5,7 @@ import { NumberSeriesService } from '../common/number-series.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { computeTicketTotals } from '../common/money.js';
 import { pageArgs } from '../common/pagination.js';
-import { assertWithin, paymentLines } from '../common/payment-input.js';
-import { recordStock } from '../catalog/stock.js';
+import { paymentLines, sumOf } from '../common/payment-input.js';
 import { companyInfo } from '../common/company.js';
 import { nextVoucher } from '../common/vouchers.js';
 import { ConfigService } from '@nestjs/config';
@@ -20,7 +19,6 @@ import {
 } from '../generated/prisma/client.js';
 import {
   AddChargeDto,
-  AddSpareDto,
   ApproveHandoverDto,
   AssignTicketDto,
   CloseTicketDto,
@@ -35,7 +33,7 @@ import {
 
 export const OPEN_STATUSES: TicketStatus[] = ['ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'];
 
-/** Status changes allowed through PATCH /status. Assign, close and invoice have their own endpoints. */
+/** Status changes allowed through PATCH /status. Assign and close have their own endpoints. */
 const TRANSITIONS: Partial<Record<TicketStatus, TicketStatus[]>> = {
   NEW: ['CANCELLED'],
   ASSIGNED: ['IN_PROGRESS', 'CANCELLED'],
@@ -79,7 +77,7 @@ const detailInclude = {
   spares: { include: { sparePart: { select: { id: true, partNo: true, name: true } } }, orderBy: { createdAt: 'asc' } },
   charges: { orderBy: { createdAt: 'asc' } },
   payments: { include: { collectedBy: { select: { id: true, name: true } } }, orderBy: { paidAt: 'asc' } },
-  invoice: { select: { id: true, invoiceNo: true, status: true } },
+  invoice: { select: { id: true, invoiceNo: true, status: true, total: true, amountPaid: true } }, // requests billed by a job card before those were removed
   feedback: true,
 } satisfies Prisma.ServiceRequestInclude;
 
@@ -109,7 +107,7 @@ export function paymentState(t: {
 const pick = <T extends object, K extends keyof T>(o: T, keys: K[]) => Object.fromEntries(keys.map((k) => [k, o[k]])) as Pick<T, K>;
 
 /**
- * What a customer may see of their own request: who is dealing with it, where it stands, the receipt and the job card.
+ * What a customer may see of their own request: who is dealing with it, where it stands and the receipt.
  * Costs, bill figures, payments, spares, hand-overs and parts sent to service centres stay with the staff.
  */
 function forCustomer<T extends Record<string, any>>(t: T) {
@@ -119,7 +117,6 @@ function forCustomer<T extends Record<string, any>>(t: T) {
     ...base,
     asset: t.asset ? { id: t.asset.id, serialNo: t.asset.serialNo, product: t.asset.product ? pick(t.asset.product, ['brand', 'model', 'category'] as any) : null } : null,
     assignedTo: t.assignedTo ? pick(t.assignedTo, ['id', 'name', 'mobile'] as any) : null,
-    invoice: t.invoice ? pick(t.invoice, ['id', 'invoiceNo'] as any) : null,
     feedback: t.feedback ?? null,
     statusHistory: [], // the work history stays with the staff
     // sections the staff screens read, left empty so nothing breaks
@@ -160,7 +157,7 @@ export class TicketsService {
     const customer = await this.prisma.customer.findUnique({ where: { id: customerId } });
     if (!customer) throw new NotFoundException('Customer not found');
 
-    // A customer with several branches must say which one is asking; the branch is recorded on the request and invoice.
+    // A customer with several branches must say which one is asking; the branch is recorded on the request.
     const branches = await this.prisma.customerBranch.findMany({ where: { customerId, isActive: true }, select: { id: true } });
     if (dto.customerBranchId && !branches.some((b) => b.id === dto.customerBranchId)) {
       throw new BadRequestException('That branch does not belong to this customer');
@@ -238,7 +235,7 @@ export class TicketsService {
 
   async findAll(q: ListTicketsQuery, actor: AuthUser) {
     const where: Prisma.ServiceRequestWhereInput = {};
-    if (q.status) where.status = q.status;
+    if (q.status) where.status = q.status === 'CLOSED' ? { in: ['CLOSED', 'INVOICED'] } : q.status; // INVOICED: closed ones that once had a job card
     else if (q.open === 'true') where.status = { in: OPEN_STATUSES };
     else if (q.bucket) Object.assign(where, this.bucketWhere(q.bucket));
     if (q.assignedToId) where.assignedToId = q.assignedToId;
@@ -368,40 +365,6 @@ export class TicketsService {
     return this.findOne(id, actor);
   }
 
-  async addSpare(id: string, dto: AddSpareDto, actor: AuthUser) {
-    const t = await this.getEditable(id, actor);
-    const part = await this.prisma.sparePart.findUnique({ where: { id: dto.sparePartId } });
-    if (!part) throw new NotFoundException('Spare part not found');
-
-    if (part.stockQty < dto.qty) throw new BadRequestException(`Only ${part.stockQty} of "${part.name}" left in stock`);
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.ticketSpare.create({
-        data: {
-          ticketId: id,
-          sparePartId: part.id,
-          qty: dto.qty,
-          unitPrice: part.unitPrice, // price snapshot at time of use
-          gstRate: 0,
-          chargeable: dto.chargeable ?? !['WARRANTY', 'AMC'].includes(t.serviceType),
-        },
-      });
-      await recordStock(tx, part.id, -dto.qty, 'TICKET_USE', { refType: 'ServiceRequest', refId: id, note: t.ticketNo, userId: actor.id });
-    });
-    return this.findOne(id, actor);
-  }
-
-  async removeSpare(id: string, lineId: string, actor: AuthUser) {
-    const t = await this.getEditable(id, actor);
-    const line = await this.prisma.ticketSpare.findFirst({ where: { id: lineId, ticketId: id } });
-    if (!line) throw new NotFoundException('Spare line not found');
-    await this.prisma.$transaction(async (tx) => {
-      await tx.ticketSpare.delete({ where: { id: lineId } });
-      await recordStock(tx, line.sparePartId, line.qty, 'TICKET_RETURN', { refType: 'ServiceRequest', refId: id, note: t.ticketNo, userId: actor.id });
-    });
-    return this.findOne(id, actor);
-  }
-
   async addCharge(id: string, dto: AddChargeDto, actor: AuthUser) {
     await this.getEditable(id, actor);
     await this.prisma.ticketCharge.create({
@@ -422,10 +385,12 @@ export class TicketsService {
     const t = await this.getEditable(id, actor, ['IN_PROGRESS']);
     const current = await this.loadOne(id, actor);
     const lines = paymentLines({ payment: dto.payment, payments: dto.payments });
-    if (dto.paymentCollected && lines.length === 0) {
-      throw new BadRequestException('You ticked "payment collected": enter how it was collected (amount and method), or untick it');
+    // The amount is not checked against this request's own charges: the actual bill is in the other application.
+    const collected = dto.amountCollected ?? (lines.length > 0 ? sumOf(lines).toNumber() : dto.paymentCollected === false ? 0 : undefined);
+    if (collected === undefined) throw new BadRequestException('Enter the amount collected (0 if nothing was collected)');
+    if (!sumOf(lines).equals(collected)) {
+      throw new BadRequestException('Say how the amount was collected: the payments must add up to the amount collected');
     }
-    assertWithin(lines, current.totals.balance, 'the balance due');
     await this.prisma.$transaction(async (tx) => {
       await tx.serviceRequest.update({
         where: { id },
@@ -436,7 +401,8 @@ export class TicketsService {
           closeBillNo: dto.billNo.trim(),
           closeBillAmount: dto.billAmount,
           closeCost: dto.cost,
-          closePaymentCollected: dto.paymentCollected || lines.length > 0,
+          // collected once the bill is covered, counting anything paid before a reopened call was closed again
+          closePaymentCollected: sumOf(lines).plus(current.totals.paid).greaterThanOrEqualTo(dto.billAmount),
         },
       });
       await tx.ticketStatusHistory.create({
@@ -471,19 +437,21 @@ export class TicketsService {
   /** Collect a payment later, e.g. a credit customer pays after closure. */
   async addPayment(id: string, dto: PaymentsInputDto, actor: AuthUser) {
     const t = await this.loadOne(id, actor);
-    if (t.status === 'INVOICED') {
-      throw new BadRequestException('This ticket is invoiced: record the payment against its invoice');
-    }
-    if (t.status !== 'CLOSED') {
+    if (t.status !== 'CLOSED' && t.status !== 'INVOICED') {
       throw new BadRequestException('Payments are recorded on closed tickets');
     }
     const lines = paymentLines(dto);
     if (lines.length === 0) throw new BadRequestException('Enter at least one payment with an amount and a method');
-    assertWithin(lines, t.totals.balance, 'the balance due');
     await this.prisma.$transaction(async (tx) => {
       await tx.payment.createMany({
-        data: lines.map((p) => ({ ticketId: id, amount: p.amount, mode: p.mode, reference: p.reference, collectedById: actor.id })),
+        data: lines.map((p) => ({ ticketId: id, invoiceId: t.invoice?.id, amount: p.amount, mode: p.mode, reference: p.reference, collectedById: actor.id })),
       });
+      // an older request with a job card is "collected" once that job card is covered, so keep its figures in step
+      if (t.invoice) {
+        const inv = await tx.invoice.update({ where: { id: t.invoice.id }, data: { amountPaid: { increment: sumOf(lines) } } });
+        const covered = inv.amountPaid.greaterThanOrEqualTo(inv.total.minus(0.01));
+        await tx.invoice.update({ where: { id: inv.id }, data: { status: covered ? 'PAID' : 'PARTIAL' } });
+      }
       // a payment staff collect later also appears under Collected amount
       for (const p of lines) {
         await tx.engineerCollection.create({

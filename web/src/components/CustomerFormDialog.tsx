@@ -96,7 +96,7 @@ export function CustomerFormDialog({ open, customer, canSetTerms, onClose, onSav
         </TextField>
         {form.paymentTerms === 'CREDIT' && (
           <TextField type="number" label="Credit period (days)" value={form.creditDays} onChange={(e) => set('creditDays', e.target.value)} disabled={!canSetTerms}
-            helperText="Billing is blocked once an invoice is unpaid past this many days" inputProps={{ min: 1, max: 365 }} />
+            helperText="How many days this customer has to pay" inputProps={{ min: 1, max: 365 }} />
         )}
       </DialogContent>
       <DialogActions>

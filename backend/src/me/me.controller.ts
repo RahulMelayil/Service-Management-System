@@ -1,11 +1,9 @@
 import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { IsEmail, IsOptional, IsString, Length } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { InvoicesService } from '../invoices/invoices.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { CreateBranchDto, UpdateBranchDto } from '../customers/dto/branch.dto.js';
 import { CreateSectionDto } from '../customers/dto/section.dto.js';
-import { billingStatus } from '../invoices/credit.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import type { AuthUser } from '../common/types.js';
@@ -23,7 +21,6 @@ class UpdateMyProfileDto {
 export class MeController {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly invoices: InvoicesService,
     private readonly customers: CustomersService,
   ) {}
 
@@ -50,13 +47,6 @@ export class MeController {
   async assets(@CurrentUser() user: AuthUser) {
     const c = await this.customer(user);
     return this.prisma.customerAsset.findMany({ where: { customerId: c.id }, include: { product: true }, orderBy: { createdAt: 'desc' } });
-  }
-
-  /** The customer's payment terms and what they owe, so they can see why billing might be on hold. */
-  @Get('billing')
-  async billing(@CurrentUser() user: AuthUser) {
-    const c = await this.customer(user);
-    return { paymentTerms: c.paymentTerms, creditDays: c.creditDays, ...(await billingStatus(this.prisma, c.id)) };
   }
 
   @RequireModule('myBranches', 'newTicket')
@@ -93,25 +83,5 @@ export class MeController {
   async addSection(@CurrentUser() user: AuthUser, @Body() dto: CreateSectionDto) {
     const c = await this.customer(user);
     return this.customers.addSection(c.id, dto);
-  }
-
-  @RequireModule('myInvoices')
-  @Get('invoices')
-  async myInvoices(@CurrentUser() user: AuthUser) {
-    const c = await this.customer(user);
-    return this.prisma.invoice.findMany({
-      where: { customerId: c.id, status: { not: 'CANCELLED' } },
-      include: { ticket: { select: { id: true, ticketNo: true } }, customer: { select: { id: true, name: true, mobile: true } }, customerBranch: { select: { id: true, name: true } } },
-      orderBy: { invoiceDate: 'desc' },
-    });
-  }
-
-  @RequireModule('myInvoices')
-  @Get('invoices/:id')
-  async myInvoice(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    const c = await this.customer(user);
-    const inv = await this.invoices.findOne(id);
-    if (inv.customerId !== c.id) throw new NotFoundException('Invoice not found');
-    return inv;
   }
 }

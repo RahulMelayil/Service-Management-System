@@ -25,7 +25,7 @@ import { SERVICE_TYPE_OPTIONS, ageOf, serviceTypeLabel } from '../utils/requests
 import { useAuth } from '../auth/AuthContext';
 import type { CustomerBranch } from '../api/types';
 
-const STATUSES: TicketStatus[] = ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD', 'CLOSED', 'INVOICED', 'CANCELLED'];
+const STATUSES: TicketStatus[] = ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD', 'CLOSED', 'CANCELLED'];
 
 export default function TicketsPage() {
   const navigate = useNavigate();
@@ -80,7 +80,7 @@ export default function TicketsPage() {
           <MenuItem value="b:open">Open (assigned / in progress / on hold)</MenuItem>
           <MenuItem value="b:pending">Pending (unassigned + open)</MenuItem>
           <MenuItem value="b:overdue">Overdue (past SLA)</MenuItem>
-          <MenuItem value="b:closed">Closed (incl. invoiced)</MenuItem>
+          <MenuItem value="b:closed">Closed (all)</MenuItem>
           <MenuItem value="b:closedThisMonth">Closed this month</MenuItem>
           <MenuItem value="b:paymentPending">Payment pending</MenuItem>
           <MenuItem value="b:handover">Handover requested</MenuItem>

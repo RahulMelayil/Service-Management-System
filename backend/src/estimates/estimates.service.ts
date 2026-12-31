@@ -7,7 +7,7 @@ import { pageArgs } from '../common/pagination.js';
 import { computeDocument } from '../common/gst.js';
 import { istDate } from '../common/dates.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
-import { InvoicesService } from '../invoices/invoices.service.js';
+import { companyInfo } from '../common/company.js';
 import type { AuthUser } from '../common/types.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { CloseLostDto, CreateEstimateDto, FollowUpDto, ListEstimatesQuery, UpdateEstimateDto } from './dto/estimate.dto.js';
@@ -20,7 +20,6 @@ export class EstimatesService {
     private readonly prisma: PrismaService,
     private readonly series: NumberSeriesService,
     private readonly config: ConfigService,
-    private readonly invoices: InvoicesService,
     private readonly notify: NotificationsService,
   ) {}
 
@@ -104,7 +103,6 @@ export class EstimatesService {
           customer: { select: { id: true, name: true, mobile: true } },
           customerBranch: { select: { id: true, name: true } },
           section: { select: { id: true, name: true, inchargeName: true } },
-          invoice: { select: { id: true, invoiceNo: true } },
         },
       }),
       this.prisma.estimate.count({ where }),
@@ -123,7 +121,6 @@ export class EstimatesService {
         section: { select: { id: true, name: true, inchargeName: true } },
         items: true,
         createdBy: { select: { name: true } },
-        invoice: { select: { id: true, invoiceNo: true } },
         followUps: { orderBy: { contactedAt: 'desc' }, include: { createdBy: { select: { name: true } } } },
       },
     });
@@ -132,11 +129,11 @@ export class EstimatesService {
       ...e,
       canEdit: e.status === 'OPEN',
       followUpDue: e.status === 'OPEN' && !!e.nextFollowUpAt && e.nextFollowUpAt <= istDate(0),
-      company: this.invoices.company(),
+      company: companyInfo(this.config),
     };
   }
 
-  /** Lines, date, branch and notes can change until the estimate becomes an invoice. */
+  /** Lines, date, branch and notes can change until the estimate is converted, lost or cancelled. */
   async update(id: string, dto: UpdateEstimateDto) {
     const e = await this.prisma.estimate.findUnique({ where: { id }, include: { customer: true, items: true } });
     if (!e) throw new NotFoundException('Estimate not found');
@@ -177,7 +174,7 @@ export class EstimatesService {
   async cancel(id: string) {
     const e = await this.prisma.estimate.findUnique({ where: { id } });
     if (!e) throw new NotFoundException('Estimate not found');
-    if (e.status === 'CONVERTED') throw new BadRequestException('This estimate has already become an invoice');
+    if (e.status === 'CONVERTED') throw new BadRequestException('This estimate has already been converted');
     await this.prisma.estimate.update({ where: { id }, data: { status: 'CANCELLED', closedAt: new Date(), nextFollowUpAt: null } });
     return this.findOne(id);
   }
@@ -185,37 +182,18 @@ export class EstimatesService {
   async remove(id: string) {
     const e = await this.prisma.estimate.findUnique({ where: { id } });
     if (!e) throw new NotFoundException('Estimate not found');
-    if (e.status === 'CONVERTED') throw new BadRequestException('This estimate has become an invoice and cannot be deleted');
+    if (e.status === 'CONVERTED') throw new BadRequestException('This estimate has been converted and cannot be deleted');
     await this.prisma.estimate.delete({ where: { id } });
     return { ok: true };
   }
 
-  /** Turns the estimate into a sales invoice with the same lines. The credit-block check applies as for any invoice. */
-  async convert(id: string, actor: AuthUser) {
-    const e = await this.prisma.estimate.findUnique({ where: { id }, include: { items: true } });
+  /** The customer agreed. The bill itself is raised in the billing application, so this only records the outcome. */
+  async convert(id: string) {
+    const e = await this.prisma.estimate.findUnique({ where: { id } });
     if (!e) throw new NotFoundException('Estimate not found');
     if (e.status !== 'OPEN') throw new BadRequestException(`A ${e.status.toLowerCase()} estimate cannot be converted`);
-
-    const invoice = await this.invoices.createSales(
-      {
-        customerId: e.customerId,
-        customerBranchId: e.customerBranchId ?? undefined,
-        sectionId: e.sectionId ?? undefined,
-        notes: `Against estimate ${e.estimateNo}`,
-        items: e.items.map((i) => ({
-          productId: i.productId ?? undefined,
-          description: i.description,
-          hsnSac: i.hsnSac ?? undefined,
-          qty: Number(i.qty),
-          unit: i.unit,
-          unitPrice: Number(i.unitPrice),
-          gstRate: Number(i.gstRate),
-        })),
-      },
-      actor,
-    );
-    await this.prisma.estimate.update({ where: { id }, data: { status: 'CONVERTED', invoiceId: invoice.id, closedAt: new Date(), nextFollowUpAt: null } });
-    return invoice;
+    await this.prisma.estimate.update({ where: { id }, data: { status: 'CONVERTED', closedAt: new Date(), nextFollowUpAt: null } });
+    return this.findOne(id);
   }
 
   // ---------- follow-ups ----------

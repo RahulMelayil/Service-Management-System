@@ -29,7 +29,7 @@ export default function DashboardAccessPage({ embedded }: { embedded?: boolean }
       {!embedded && <Typography variant="h5" fontWeight={600}>Dashboard access</Typography>}
       <Typography color="text.secondary">
         Choose what each role sees on the dashboard. A section that is switched off is not just hidden: the figures are not sent to that person at all.
-        The Super admin always sees everything. Customers can only ever be shown their own requests and invoices.
+        The Super admin always sees everything. Customers can only ever be shown their own requests.
       </Typography>
       {(error || err) && <Alert severity="error" onClose={() => setErr('')}>{error || err}</Alert>}
       {data && (
@@ -69,7 +69,7 @@ export default function DashboardAccessPage({ embedded }: { embedded?: boolean }
         </Card>
       )}
       <Typography variant="body2" color="text.secondary">
-        Note: engineers see their own requests and collections. If you turn on a company-wide section for engineers (invoices, estimates, analytics), they see the company's figures for it.
+        Note: engineers see their own requests and collections. If you turn on a company-wide section for engineers (estimates, analytics), they see the company's figures for it.
       </Typography>
     </Box>
   );

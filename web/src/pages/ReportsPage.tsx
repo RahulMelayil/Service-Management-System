@@ -16,7 +16,6 @@ const REPORTS = [
   { key: 'calls-summary', label: 'Calls', period: true },
   { key: 'collections', label: 'Collections', period: false },
   { key: 'customer-sales-service', label: 'Customer-wise', period: true },
-  { key: 'spares-consumption', label: 'Spares', period: false },
   { key: 'engineer-collections', label: 'Engineer collected amount', period: false },
   { key: 'engineer-reimbursements', label: 'Engineer reimbursement', period: false },
   { key: 'tada', label: 'TA/DA', period: false },

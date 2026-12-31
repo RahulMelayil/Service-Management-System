@@ -1,8 +1,17 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsDateString, IsEnum, IsIn, IsOptional, IsString, IsUUID, Length, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDateString, IsEnum, IsIn, IsNumber, IsOptional, IsString, IsUUID, Length, Max, Min, ValidateNested } from 'class-validator';
 import { EstimateStatus } from '../../generated/prisma/client.js';
 import { PageQuery } from '../../common/pagination.js';
-import { InvoiceLineDto } from '../../invoices/dto/invoice.dto.js';
+
+export class EstimateLineDto {
+  @IsOptional() @IsUUID() productId?: string;
+  @IsString() @Length(2, 200) description!: string;
+  @IsOptional() @IsString() hsnSac?: string;
+  @IsNumber() @Min(0.01) qty!: number;
+  @IsOptional() @IsString() @Length(1, 12) unit?: string; // Nos, Mtr, Kg ...
+  @IsNumber() @Min(0) unitPrice!: number;
+  @IsOptional() @IsNumber() @Min(0) @Max(28) gstRate?: number; // ignored: no tax is applied
+}
 
 export class CreateEstimateDto {
   @IsUUID() customerId!: string;
@@ -12,8 +21,8 @@ export class CreateEstimateDto {
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
-  @Type(() => InvoiceLineDto)
-  items!: InvoiceLineDto[];
+  @Type(() => EstimateLineDto)
+  items!: EstimateLineDto[];
 
   @IsOptional() @IsDateString() estimateDate?: string;
   @IsOptional() @IsDateString() validUntil?: string;
@@ -25,8 +34,8 @@ export class UpdateEstimateDto {
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
-  @Type(() => InvoiceLineDto)
-  items?: InvoiceLineDto[];
+  @Type(() => EstimateLineDto)
+  items?: EstimateLineDto[];
 
   @IsOptional() @IsUUID() customerBranchId?: string | null;
   @IsOptional() @IsUUID() sectionId?: string | null;

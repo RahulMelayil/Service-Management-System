@@ -2,26 +2,22 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Card,
   CardContent,
-  Checkbox,
   Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   Divider,
-  FormControlLabel,
   IconButton,
   MenuItem,
   Rating,
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableRow,
   TextField,
   Typography,
@@ -31,8 +27,8 @@ import type { AxiosResponse } from 'axios';
 import { api, errorMessage } from '../api/client';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../auth/AuthContext';
-import type { ChargeType, EngineerLoad, SparePart, TicketDetail } from '../api/types';
-import { PaymentSplit, newPayRow, payRowsToPayments, payRowsTotal, payRowsValid, type PayRow } from '../components/PaymentSplit';
+import type { ChargeType, EngineerLoad, TicketDetail } from '../api/types';
+import { PaymentSplit, newPayRow, payRowsToPayments, payRowsTotal, type PayRow } from '../components/PaymentSplit';
 import { modeLabel, paidByMode } from '../utils/payments';
 import { PaymentTag, StatusChip } from '../components/StatusChip';
 import { HandoverPanel, ServiceCentrePanel } from '../components/TicketPanels';
@@ -40,22 +36,24 @@ import { ageOf, serviceTypeLabel } from '../utils/requests';
 import { fmtDateTime, fmtMoney, label } from '../utils/format';
 
 
+/** What is left to collect: against the old job card if the request had one, otherwise against the bill entered at closing. */
+const stillDue = (t: TicketDetail) => {
+  if (t.invoice) return Math.max(0, Number(t.invoice.total) - Number(t.invoice.amountPaid));
+  return t.closeBillAmount === null ? undefined : Math.max(0, Number(t.closeBillAmount) - t.totals.paid);
+};
+
 export default function TicketDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, hasRole, hasModule } = useAuth();
   const { data: t, setData, error, reload } = useFetch<TicketDetail>(`/tickets/${id}`);
   const [actionError, setActionError] = useState('');
-  const [dialog, setDialog] = useState<'' | 'assign' | 'hold' | 'close' | 'spare' | 'charge' | 'payment' | 'cancel'>('');
+  const [dialog, setDialog] = useState<'' | 'assign' | 'hold' | 'close' | 'charge' | 'payment' | 'cancel'>('');
 
   // dialog form state
   const [engineers, setEngineers] = useState<EngineerLoad[]>([]);
   const [engineerId, setEngineerId] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [spareOptions, setSpareOptions] = useState<SparePart[]>([]);
-  const [spare, setSpare] = useState<SparePart | null>(null);
-  const [qty, setQty] = useState(1);
-  const [chargeable, setChargeable] = useState(true);
   const [chargeType, setChargeType] = useState<ChargeType>('LABOUR');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -63,23 +61,24 @@ export default function TicketDetailPage() {
   const [billNo, setBillNo] = useState('');
   const [billAmount, setBillAmount] = useState('');
   const [cost, setCost] = useState('');
-  const [collected, setCollected] = useState(false);
   const [payRows, setPayRows] = useState<PayRow[]>([newPayRow()]);
 
   const isManager = hasRole('SERVICE_HEAD');
-  const isCustomer = user?.role === 'CUSTOMER'; // sees progress, the receipt and the job card, never costs or service-centre details
+  const isCustomer = user?.role === 'CUSTOMER'; // sees progress, and the receipt, never costs or service-centre details
   const isAssignee = user?.role === 'ENGINEER' && t?.assignedTo?.id === user.id;
   const canWork = isManager || isAssignee;
   const editable = !!t && canWork && ['IN_PROGRESS', 'ON_HOLD'].includes(t.status);
 
   useEffect(() => {
     if (dialog === 'assign') api.get<EngineerLoad[]>('/users/engineers').then((r) => setEngineers(r.data));
-    if (dialog === 'spare') api.get<SparePart[]>('/spare-parts').then((r) => setSpareOptions(r.data));
-    if (dialog === 'spare' && t) setChargeable(!['WARRANTY', 'AMC'].includes(t.serviceType));
-    if ((dialog === 'close' || dialog === 'payment') && t) setPayRows([newPayRow('CASH', t.totals.balance > 0 ? String(t.totals.balance) : '')]);
-    if (dialog === 'close' && t) { setBillNo(''); setBillAmount(t.totals.total > 0 ? String(t.totals.total) : ''); setCost(''); setCollected(false); }
+    if (dialog === 'close' && t) setPayRows([newPayRow('CASH', t.totals.balance > 0 ? String(t.totals.balance) : '')]);
+    if (dialog === 'payment' && t) setPayRows([newPayRow('CASH', stillDue(t) ? String(stillDue(t)) : '')]);
+    if (dialog === 'close' && t) { setBillNo(t.closeBillNo ?? ''); setBillAmount(t.closeBillAmount ? String(Number(t.closeBillAmount)) : ''); setCost(t.closeCost ? String(Number(t.closeCost)) : ''); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dialog]);
+
+  // the amount has to be typed in, even when it is 0
+  const amountEntered = payRows.some((r) => r.amount !== '') && payRows.every((r) => r.amount === '' || Number(r.amount) >= 0);
 
   const run = async (fn: () => Promise<AxiosResponse<TicketDetail>>) => {
     setActionError('');
@@ -140,20 +139,6 @@ export default function TicketDetailPage() {
         {isManager && ['NEW', 'ASSIGNED'].includes(t.status) && (
           <Button color="error" onClick={() => setDialog('cancel')}>Cancel request</Button>
         )}
-        {hasModule('invoices') && t.status === 'CLOSED' && !t.invoice && t.totals.total > 0 && (
-          <Button variant="contained" color="secondary"
-            onClick={async () => {
-              try {
-                const { data } = await api.post(`/tickets/${t.id}/invoice`);
-                navigate(`/invoices/${data.id}`);
-              } catch (e) { setActionError(errorMessage(e)); }
-            }}>
-            Create job card
-          </Button>
-        )}
-        {t.invoice && (hasModule('invoices') || hasModule('myInvoices')) && (
-          <Button variant="outlined" onClick={() => navigate(`/invoices/${t.invoice!.id}`)}>Job card {t.invoice.invoiceNo}</Button>
-        )}
       </Box>
       {actionError && <Alert severity="error" onClose={() => setActionError('')}>{actionError}</Alert>}
 
@@ -202,7 +187,7 @@ export default function TicketDetailPage() {
             {t.resolution && <Typography variant="body2">Resolution: {t.resolution}</Typography>}
             {!isCustomer && t.closeBillNo && (
               <Typography variant="body2">
-                <b>Bill {t.closeBillNo}</b> · {fmtMoney(t.closeBillAmount)} · cost {fmtMoney(t.closeCost)} · payment {t.closePaymentCollected ? 'collected' : 'not collected'}
+                <b>Bill {t.closeBillNo}</b> · {fmtMoney(t.closeBillAmount)} · cost {fmtMoney(t.closeCost)} · collected {fmtMoney(t.totals.paid)}
               </Typography>
             )}
           </CardContent>
@@ -210,43 +195,6 @@ export default function TicketDetailPage() {
       </Box>
 
       {!isCustomer && (<>
-      {/* Spares */}
-      <Card>
-        <CardContent>
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 1 }}>
-            <Typography variant="h6" sx={{ flexGrow: 1 }}>Spares used</Typography>
-            {editable && <Button onClick={() => setDialog('spare')}>Add spare</Button>}
-          </Box>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Part</TableCell>
-                <TableCell align="right">Qty</TableCell>
-                <TableCell align="right">Rate</TableCell>
-                <TableCell>Billing</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {t.spares.map((s) => (
-                <TableRow key={s.id}>
-                  <TableCell>{s.sparePart.name} <Typography variant="caption" color="text.secondary">{s.sparePart.partNo}</Typography></TableCell>
-                  <TableCell align="right">{s.qty}</TableCell>
-                  <TableCell align="right">{fmtMoney(s.unitPrice)}</TableCell>
-                  <TableCell>{s.chargeable ? 'Chargeable' : 'Free (warranty/AMC)'}</TableCell>
-                  <TableCell align="right">
-                    {editable && (
-                      <IconButton size="small" onClick={() => run(() => api.delete(`/tickets/${t.id}/spares/${s.id}`))}><DeleteIcon fontSize="small" /></IconButton>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {t.spares.length === 0 && <TableRow><TableCell colSpan={5}>No spares</TableCell></TableRow>}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
       {/* Charges + totals */}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' } }}>
         <Card>
@@ -276,10 +224,11 @@ export default function TicketDetailPage() {
         <Card>
           <CardContent sx={{ display: 'grid', gap: 0.5 }}>
             <Typography variant="h6">Amount</Typography>
-            <Row k="Total" v={fmtMoney(t.totals.total)} bold />
-            <Row k="Paid" v={fmtMoney(t.totals.paid)} />
-            <Row k="Balance" v={fmtMoney(t.totals.balance)} bold />
-            {t.status === 'CLOSED' && t.totals.balance > 0 && hasRole('SERVICE_HEAD', 'SALES', 'ENGINEER') && (
+            <Row k="Bill number" v={t.closeBillNo ?? '—'} />
+            {t.closeBillAmount !== null && <Row k="Bill amount" v={fmtMoney(t.closeBillAmount)} />}
+            {t.totals.total > 0 && <Row k="Charges" v={fmtMoney(t.totals.total)} />}
+            <Row k="Collected" v={fmtMoney(t.totals.paid)} bold />
+            {['CLOSED', 'INVOICED'].includes(t.status) && hasRole('SERVICE_HEAD', 'SALES', 'ENGINEER') && (
               <Button sx={{ mt: 1 }} variant="outlined" onClick={() => setDialog('payment')}>Record payment</Button>
             )}
           </CardContent>
@@ -345,7 +294,7 @@ export default function TicketDetailPage() {
       <Dialog open={dialog === 'hold' || dialog === 'cancel'} onClose={() => setDialog('')} fullWidth maxWidth="xs">
         <DialogTitle>{dialog === 'hold' ? 'Put on hold' : 'Cancel request'}</DialogTitle>
         <DialogContent sx={{ pt: '8px !important' }}>
-          <TextField fullWidth label={dialog === 'hold' ? 'Reason (e.g. waiting for spare)' : 'Reason for cancelling'} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+          <TextField fullWidth label={dialog === 'hold' ? 'Reason (e.g. waiting for a part)' : 'Reason for cancelling'} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialog('')}>Back</Button>
@@ -353,26 +302,6 @@ export default function TicketDetailPage() {
             onClick={() => run(() => api.patch(`/tickets/${t.id}/status`, { status: dialog === 'hold' ? 'ON_HOLD' : 'CANCELLED', remarks }))}>
             Confirm
           </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={dialog === 'spare'} onClose={() => setDialog('')} fullWidth maxWidth="sm">
-        <DialogTitle>Add spare part</DialogTitle>
-        <DialogContent sx={{ display: 'grid', gap: 2, pt: '8px !important' }}>
-          <Autocomplete
-            options={spareOptions}
-            value={spare}
-            onChange={(_, v) => setSpare(v)}
-            getOptionLabel={(s) => `${s.name} (${s.partNo}) · ${fmtMoney(s.unitPrice)} · stock ${s.stockQty}`}
-            getOptionDisabled={(s) => s.stockQty <= 0}
-            renderInput={(p) => <TextField {...p} label="Spare part" />}
-          />
-          <TextField type="number" label="Quantity" value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value)))} />
-          <FormControlLabel control={<Checkbox checked={chargeable} onChange={(e) => setChargeable(e.target.checked)} />} label="Charge the customer" />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialog('')}>Cancel</Button>
-          <Button variant="contained" disabled={!spare} onClick={() => run(() => api.post(`/tickets/${t.id}/spares`, { sparePartId: spare!.id, qty, chargeable }))}>Add</Button>
         </DialogActions>
       </Dialog>
 
@@ -392,34 +321,36 @@ export default function TicketDetailPage() {
       </Dialog>
 
       <Dialog open={dialog === 'close'} onClose={() => setDialog('')} fullWidth maxWidth="sm">
-        <DialogTitle>Close call · total {fmtMoney(t.totals.total)}</DialogTitle>
+        <DialogTitle>Close call</DialogTitle>
         <DialogContent sx={{ display: 'grid', gap: 2, pt: '8px !important' }}>
           <TextField label="Work done / resolution" value={resolution} onChange={(e) => setResolution(e.target.value)} multiline minRows={3} required />
           <Typography variant="subtitle2">Bill details (all three are required)</Typography>
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr 1fr' } }}>
-            <TextField label="Bill number" value={billNo} onChange={(e) => setBillNo(e.target.value)} required error={billNo.trim() === ''} />
-            <TextField type="number" label="Bill amount (₹)" value={billAmount} onChange={(e) => setBillAmount(e.target.value)} required error={billAmount === ''} />
-            <TextField type="number" label="Cost (₹)" value={cost} onChange={(e) => setCost(e.target.value)} required error={cost === ''} helperText="Our cost on this job" />
+            <TextField label="Bill number" value={billNo} onChange={(e) => setBillNo(e.target.value)} required error={billNo.trim() === ''}
+              helperText="From the billing application" slotProps={{ htmlInput: { maxLength: 40 } }} />
+            <TextField type="number" label="Bill amount (₹)" value={billAmount} onChange={(e) => setBillAmount(e.target.value)} required error={billAmount === '' || Number(billAmount) < 0}
+              slotProps={{ htmlInput: { min: 0, step: '0.01' } }} />
+            <TextField type="number" label="Cost (₹)" value={cost} onChange={(e) => setCost(e.target.value)} required error={cost === '' || Number(cost) < 0}
+              helperText="Our cost of the service" slotProps={{ htmlInput: { min: 0, step: '0.01' } }} />
           </Box>
-          <FormControlLabel control={<Checkbox checked={collected} onChange={(e) => setCollected(e.target.checked)} />} label="Payment collected from the customer" />
-          {collected && (
-            <>
-              <Typography variant="body2" color="text.secondary">How was it collected? If it was paid in more than one way, add a row for each. {user?.role === 'ENGINEER' ? 'It also goes to the Service head under Collected amount for approval.' : ''}</Typography>
-              <PaymentSplit rows={payRows} onChange={setPayRows} due={t.totals.balance} />
-            </>
-          )}
+          <Typography variant="subtitle2">Amount collected (required)</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Enter what the customer paid against this bill, or 0 if nothing was collected. If it was paid in more than one way, add a row for each.
+            {user?.role === 'ENGINEER' ? ' It also goes to the Service head under Collected amount for approval.' : ''}
+          </Typography>
+          <PaymentSplit rows={payRows} onChange={setPayRows} due={billAmount === '' ? undefined : Math.max(0, Number(billAmount) - t.totals.paid)} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialog('')}>Back</Button>
           <Button variant="contained" color="success"
-            disabled={resolution.trim().length < 5 || billNo.trim() === '' || billAmount === '' || cost === '' || (collected && (payRowsTotal(payRows) <= 0 || payRowsTotal(payRows) > t.totals.balance + 0.01))}
+            disabled={resolution.trim().length < 5 || billNo.trim() === '' || billAmount === '' || Number(billAmount) < 0 || cost === '' || Number(cost) < 0 || !amountEntered}
             onClick={() => run(() => api.post(`/tickets/${t.id}/close`, {
               resolution,
               billNo: billNo.trim(),
               billAmount: Number(billAmount),
               cost: Number(cost),
-              paymentCollected: collected,
-              payments: collected && payRowsToPayments(payRows).length > 0 ? payRowsToPayments(payRows) : undefined,
+              amountCollected: Math.round(payRowsTotal(payRows) * 100) / 100,
+              payments: payRowsTotal(payRows) > 0 ? payRowsToPayments(payRows) : undefined,
             }))}>
             Close call
           </Button>
@@ -427,14 +358,14 @@ export default function TicketDetailPage() {
       </Dialog>
 
       <Dialog open={dialog === 'payment'} onClose={() => setDialog('')} fullWidth maxWidth="sm">
-        <DialogTitle>Record payment · balance {fmtMoney(t.totals.balance)}</DialogTitle>
+        <DialogTitle>Record payment{t.closeBillNo ? ` · bill ${t.closeBillNo}` : ''}</DialogTitle>
         <DialogContent sx={{ display: 'grid', gap: 2, pt: '8px !important' }}>
           <Typography variant="body2" color="text.secondary">If the customer pays in more than one way, such as part cash and part GPay, add a row for each.</Typography>
-          <PaymentSplit rows={payRows} onChange={setPayRows} due={t.totals.balance} />
+          <PaymentSplit rows={payRows} onChange={setPayRows} due={stillDue(t)} />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialog('')}>Cancel</Button>
-          <Button variant="contained" disabled={!payRowsValid(payRows, t.totals.balance)} onClick={() => run(() => api.post(`/tickets/${t.id}/payments`, { payments: payRowsToPayments(payRows) }))}>
+          <Button variant="contained" disabled={!amountEntered || payRowsTotal(payRows) <= 0} onClick={() => run(() => api.post(`/tickets/${t.id}/payments`, { payments: payRowsToPayments(payRows) }))}>
             Save {payRowsTotal(payRows) > 0 ? fmtMoney(payRowsTotal(payRows)) : ''}
           </Button>
         </DialogActions>

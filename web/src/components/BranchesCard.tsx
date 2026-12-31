@@ -77,7 +77,7 @@ export function BranchesCard({ customerId, mine, isAdmin, onChange }: { customer
         {(error || actionError) && <Alert severity="error" sx={{ mb: 1 }} onClose={() => setActionError('')}>{error || actionError}</Alert>}
         {data?.length === 0 && (
           <Typography variant="body2" color="text.secondary">
-            No branches yet. Add one for each location that raises service requests, so each request and invoice shows which branch it came from.
+            No branches yet. Add one for each location that raises service requests, so each request shows which branch it came from.
           </Typography>
         )}
         {!!data?.length && (

@@ -36,15 +36,11 @@ export class DashboardController {
     return this.dashboard.summary(user, q.branchId);
   }
 
-  /** Sales by customer and purchases by dealer; each part only if the role has been given it. */
+  /** Monthly sales by customer. */
   @Get('analytics')
   async analytics(@CurrentUser() user: AuthUser, @Query() q: MonthsQuery) {
-    const sections = await this.access.sectionsFor(user.role);
-    const sales = sections.includes('analyticsSales');
-    const purchases = sections.includes('analyticsPurchases');
-    if (!sales && !purchases) throw new ForbiddenException('You do not have access to this part of the dashboard');
-    const data = await this.dashboard.analytics(q.months);
-    return { months: data.months, customers: sales ? data.customers : undefined, dealers: purchases ? data.dealers : undefined };
+    if (!(await this.access.can(user.role, 'analyticsSales'))) throw new ForbiddenException('You do not have access to this part of the dashboard');
+    return this.dashboard.analytics(q.months);
   }
 
   @Get('profit')

@@ -3,9 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService } from '../users/users.service.js';
 import { OPEN_STATUSES } from '../tickets/tickets.service.js';
-import { D, money } from '../common/money.js';
-import { overdueWhere } from '../invoices/credit.js';
-import { overduePurchaseWhere } from '../purchasing/overdue.js';
+import { money } from '../common/money.js';
 import { istDate } from '../common/dates.js';
 import { DashboardAccessService } from './dashboard-access.service.js';
 import type { SectionKey } from './sections.js';
@@ -95,31 +93,15 @@ export class DashboardService {
       };
     }
 
-    if (has('invoices')) {
-      out.invoices =await this.invoiceStats(customer ? { customer: { userId: actor.id }, ...(branchId ? { customerBranchId: branchId } : {}) } : {});
-      if (!customer) out.blockedCustomers = (await this.prisma.invoice.groupBy({ by: ['customerId'], where: overdueWhere() })).length;
-    }
-
-    if (has('payables') && !customer) out.payables = await this.payableStats();
     if (has('estimates') && !customer) out.estimates = await this.estimateTiles();
     if (has('profit') && !customer) out.profit = await this.profitTiles();
 
     return out;
   }
 
-  /** What we owe dealers: everything unpaid, and the part past its due date. */
-  private async payableStats() {
-    const [open, late] = await Promise.all([
-      this.prisma.purchaseInvoice.findMany({ where: { status: { in: ['UNPAID', 'PARTIAL'] } }, select: { total: true, amountPaid: true } }),
-      this.prisma.purchaseInvoice.findMany({ where: overduePurchaseWhere(), select: { total: true, amountPaid: true } }),
-    ]);
-    const owed = (rows: { total: Prisma.Decimal; amountPaid: Prisma.Decimal }[]) => money(rows.reduce((sum, r) => sum.plus(r.total).minus(r.amountPaid), D(0)));
-    return { unpaid: { count: open.length, amount: owed(open) }, overdue: { count: late.length, amount: owed(late) } };
-  }
-
   /**
-   * Month-by-month sales per customer and purchases per dealer for the last `monthCount` months
-   * (the current month included), busiest first. Cancelled invoices are left out.
+   * Month-by-month sales per customer for the last `monthCount` months (the current month included), busiest first.
+   * Sales are the bill amounts entered when requests were closed; calls with nothing to bill are left out.
    */
   async analytics(monthCount = 6) {
     const n = Math.min(Math.max(Math.floor(monthCount) || 6, 1), 24);
@@ -131,20 +113,12 @@ export class DashboardService {
     });
 
     type Cell = { month: string; id: string; name: string; total: number; count: number };
-    const [sales, purchases] = await Promise.all([
-      this.prisma.$queryRaw<Cell[]>`
-        SELECT to_char(i."invoiceDate" AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month, c.id, c.name,
-               SUM(i.total)::float8 AS total, COUNT(*)::int AS count
-        FROM "Invoice" i JOIN "Customer" c ON c.id = i."customerId"
-        WHERE i.status <> 'CANCELLED' AND i."invoiceDate" >= ${start}
-        GROUP BY 1, 2, 3`,
-      this.prisma.$queryRaw<Cell[]>`
-        SELECT to_char(p."invoiceDate", 'YYYY-MM') AS month, d.id, d.name,
-               SUM(p.total)::float8 AS total, COUNT(*)::int AS count
-        FROM "PurchaseInvoice" p JOIN "Dealer" d ON d.id = p."dealerId"
-        WHERE p."invoiceDate" >= ${start}
-        GROUP BY 1, 2, 3`,
-    ]);
+    const sales = await this.prisma.$queryRaw<Cell[]>`
+        SELECT to_char(t."closedAt" AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month, c.id, c.name,
+               SUM(t."closeBillAmount")::float8 AS total, COUNT(*)::int AS count
+        FROM "ServiceRequest" t JOIN "Customer" c ON c.id = t."customerId"
+        WHERE t.status IN ('CLOSED', 'INVOICED') AND t."closedAt" >= ${start} AND t."closeBillAmount" > 0
+        GROUP BY 1, 2, 3`;
 
     const fold = (cells: Cell[]) => {
       const by = new Map<string, { id: string; name: string; total: number; count: number; months: Record<string, number> }>();
@@ -162,45 +136,18 @@ export class DashboardService {
     };
 
     const customers = fold(sales);
-    const dealers = fold(purchases);
 
     // when each customer was last billed, ever: a long gap is the cue to call
-    const last = await this.prisma.invoice.groupBy({
+    const last = await this.prisma.serviceRequest.groupBy({
       by: ['customerId'],
-      where: { customerId: { in: customers.rows.map((r) => r.id) }, status: { not: 'CANCELLED' } },
-      _max: { invoiceDate: true },
+      where: { customerId: { in: customers.rows.map((r) => r.id) }, status: { in: ['CLOSED', 'INVOICED'] }, closeBillAmount: { gt: 0 } },
+      _max: { closedAt: true },
     });
-    const lastBy = new Map(last.map((l) => [l.customerId, l._max.invoiceDate]));
+    const lastBy = new Map(last.map((l) => [l.customerId, l._max.closedAt]));
 
     return {
       months,
-      customers: { ...customers, rows: customers.rows.map((r) => ({ ...r, lastInvoiceAt: lastBy.get(r.id) ?? null })) },
-      dealers,
-    };
-  }
-
-  /**
-   * Invoice position. "Unpaid" is what is still owed on unpaid and part-paid invoices (so a part-paid
-   * invoice counts once, at its balance); "paid" is fully settled invoices; "overdue" is the part of
-   * unpaid that is past its due date.
-   */
-  private async invoiceStats(scope: Prisma.InvoiceWhereInput) {
-    const [byStatus, late] = await Promise.all([
-      this.prisma.invoice.groupBy({
-        by: ['status'],
-        where: { ...scope, status: { not: 'CANCELLED' } },
-        _count: { _all: true },
-        _sum: { total: true, amountPaid: true },
-      }),
-      this.prisma.invoice.findMany({ where: { ...scope, ...overdueWhere() }, select: { total: true, amountPaid: true } }),
-    ]);
-    const row = (s: string) => byStatus.find((r) => r.status === s);
-    const owed = (s: string) => D(row(s)?._sum.total).minus(row(s)?._sum.amountPaid ?? 0);
-    return {
-      unpaid: { count: (row('UNPAID')?._count._all ?? 0) + (row('PARTIAL')?._count._all ?? 0), amount: money(owed('UNPAID').plus(owed('PARTIAL'))) },
-      partial: { count: row('PARTIAL')?._count._all ?? 0 },
-      paid: { count: row('PAID')?._count._all ?? 0, amount: money(row('PAID')?._sum.total) },
-      overdue: { count: late.length, amount: money(late.reduce((s, i) => s.plus(i.total).minus(i.amountPaid), D(0))) },
+      customers: { ...customers, rows: customers.rows.map((r) => ({ ...r, lastBilledAt: lastBy.get(r.id) ?? null })) },
     };
   }
 
@@ -226,7 +173,7 @@ export class DashboardService {
   }
 
   /**
-   * Estimate-to-invoice analysis for the last `monthCount` months: the funnel, month by month, customer by customer,
+   * Estimate conversion analysis for the last `monthCount` months: the funnel, month by month, customer by customer,
    * the list of conversions with how long each took, why estimates were lost, and the follow-ups waiting.
    */
   async estimateOverview(monthCount = 6) {
@@ -268,7 +215,6 @@ export class DashboardService {
         select: {
           id: true, estimateNo: true, estimateDate: true, closedAt: true, total: true,
           customer: { select: { id: true, name: true } },
-          invoice: { select: { id: true, invoiceNo: true, total: true, status: true } },
         },
       }),
       this.prisma.estimate.groupBy({ by: ['lostReason'], where: { status: 'LOST', estimateDate: { gte: start } }, _count: { _all: true }, orderBy: { _count: { lostReason: 'desc' } } }),
@@ -304,7 +250,6 @@ export class DashboardService {
       estimateDate: e.estimateDate,
       convertedAt: e.closedAt,
       total: money(e.total),
-      invoice: e.invoice ? { id: e.invoice.id, invoiceNo: e.invoice.invoiceNo, total: money(e.invoice.total), status: e.invoice.status } : null,
       daysToConvert: e.closedAt ? Math.max(0, Math.round((e.closedAt.getTime() - e.estimateDate.getTime()) / dayMs)) : null,
     }));
     const days = convertedRows.map((r) => r.daysToConvert).filter((d): d is number => d !== null);

@@ -26,17 +26,6 @@ async function main() {
     await prisma.user.upsert({ where: { mobile: u.mobile }, update: {}, create: { ...u, branchId: branch.id } });
   }
 
-  const spares = [
-    { partNo: 'RAM-D4-8G', name: 'RAM DDR4 8GB', unitPrice: 2200, stockQty: 20, hsnCode: '8473' },
-    { partNo: 'SSD-512', name: 'SSD 512GB NVMe', unitPrice: 3500, stockQty: 15, hsnCode: '8471' },
-    { partNo: 'KB-LAP-UNI', name: 'Laptop keyboard (universal)', unitPrice: 1200, stockQty: 10, hsnCode: '8473' },
-    { partNo: 'PRN-ROLLER', name: 'Printer pickup roller kit', unitPrice: 650, stockQty: 25, hsnCode: '8443' },
-    { partNo: 'SMPS-450', name: 'SMPS 450W', unitPrice: 1800, stockQty: 8, hsnCode: '8504' },
-  ];
-  for (const s of spares) {
-    await prisma.sparePart.upsert({ where: { partNo: s.partNo }, update: {}, create: { ...s, gstRate: 18 } });
-  }
-
   if ((await prisma.product.count()) === 0) {
     await prisma.product.createMany({
       data: [

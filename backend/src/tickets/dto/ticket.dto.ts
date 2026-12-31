@@ -13,6 +13,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Matches,
   Max,
   Min,
   ValidateNested,
@@ -71,12 +72,6 @@ export class UpdateStatusDto {
   @IsOptional() @IsString() @Length(0, 500) remarks?: string;
 }
 
-export class AddSpareDto {
-  @IsUUID() sparePartId!: string;
-  @IsInt() @Min(1) qty!: number;
-  @IsOptional() @IsBoolean() chargeable?: boolean;
-}
-
 export class AddChargeDto {
   @IsEnum(ChargeType) type!: ChargeType;
   @IsOptional() @IsString() description?: string;
@@ -108,11 +103,14 @@ export class PaymentsInputDto {
 export class CloseTicketDto {
   @IsString() @Length(5, 2000) resolution!: string;
 
-  // all four are compulsory when closing a call
-  @IsString() @Length(1, 40) billNo!: string;
-  @IsNumber() @Min(0) billAmount!: number;
-  @IsNumber() @Min(0) cost!: number;
-  @IsBoolean() paymentCollected!: boolean;
+  // The bill is raised in another application: its number and amount, our cost and what was collected are recorded.
+  @IsString() @Length(1, 40) @Matches(/\S/, { message: 'Enter the bill number' }) billNo!: string;
+  @IsNumber() @Min(0) billAmount!: number; // with cost, this is what the monthly profit is worked out from
+  @IsNumber() @Min(0) cost!: number; // our cost of the service
+  @IsOptional() @IsNumber() @Min(0) amountCollected?: number; // compulsory, 0 when nothing was collected; `payments` says how it was paid
+
+  // still sent, in place of amountCollected, by copies of the engineer app installed before this change
+  @IsOptional() @IsBoolean() paymentCollected?: boolean;
 
   @IsOptional()
   @ValidateNested()

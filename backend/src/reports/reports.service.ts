@@ -120,7 +120,7 @@ export class ReportsService {
     };
   }
 
-  /** Money collected by date, staff and payment mode, plus outstanding receivables. */
+  /** Money collected by date, staff and payment mode, plus what is still owed on the requests tagged "Payment pending". */
   async collections({ from, to }: Range): Promise<ReportResult> {
     const rows = await this.prisma.$queryRaw<Record<string, unknown>[]>`
       SELECT p."paidAt"::date AS "date", u.name AS "collectedBy", p.mode::text AS "mode",
@@ -135,8 +135,14 @@ export class ReportsService {
     for (const r of rows) byMode[String(r.mode)] = (byMode[String(r.mode)] ?? 0) + Number(r.amount);
 
     const [out] = await this.prisma.$queryRaw<{ outstanding: number }[]>`
-      SELECT COALESCE(SUM(i.total - i."amountPaid"), 0)::float8 AS "outstanding"
-      FROM "Invoice" i WHERE i.status IN ('UNPAID', 'PARTIAL')`;
+      SELECT COALESCE(SUM(CASE
+          WHEN i.id IS NOT NULL THEN GREATEST(i.total - i."amountPaid", 0)
+          ELSE GREATEST(t."closeBillAmount" - COALESCE(p.paid, 0), 0) END), 0)::float8 AS "outstanding"
+      FROM "ServiceRequest" t
+      LEFT JOIN "Invoice" i ON i."ticketId" = t.id
+      LEFT JOIN (SELECT "ticketId", SUM(amount) AS paid FROM "Payment" WHERE "ticketId" IS NOT NULL GROUP BY 1) p ON p."ticketId" = t.id
+      WHERE t.status IN ('CLOSED', 'INVOICED')
+        AND (i.status IN ('UNPAID', 'PARTIAL') OR (i.id IS NULL AND t."closeBillNo" IS NOT NULL AND t."closePaymentCollected" IS NOT TRUE))`;
 
     return {
       title: 'Collections',
@@ -153,70 +159,35 @@ export class ReportsService {
     };
   }
 
-  /** Customer-wise billed sales and service, grouped weekly, monthly or yearly. */
+  /** Customer-wise calls closed, the bill amounts entered at closing and what was received, grouped weekly, monthly or yearly. */
   async customerSalesService({ from, to }: Range, period?: string, customerId?: string): Promise<ReportResult> {
     const unit = unitOf(period);
     const customerFilter = customerId ? Prisma.sql`AND c.id = ${customerId}` : Prisma.empty;
     const rows = await this.prisma.$queryRaw<Record<string, unknown>[]>`
-      SELECT date_trunc(${unit}, i."invoiceDate")::date AS "period",
+      SELECT date_trunc(${unit}, t."closedAt")::date AS "period",
         c.name AS "customer", c.mobile AS "mobile",
-        COALESCE(SUM(i.total) FILTER (WHERE i.type = 'SALES'), 0)::float8 AS "sales",
-        COALESCE(SUM(i.total) FILTER (WHERE i.type = 'SERVICE'), 0)::float8 AS "service",
-        COALESCE(SUM(i.total), 0)::float8 AS "total",
-        COALESCE(SUM(i."amountPaid"), 0)::float8 AS "received",
-        COUNT(i."ticketId")::int AS "serviceCalls"
-      FROM "Invoice" i
-      JOIN "Customer" c ON c.id = i."customerId"
-      WHERE i.status <> 'CANCELLED' AND i."invoiceDate" BETWEEN ${from} AND ${to} ${customerFilter}
+        COUNT(*)::int AS "serviceCalls",
+        COALESCE(SUM(t."closeBillAmount"), 0)::float8 AS "billed",
+        COALESCE(SUM(p.paid), 0)::float8 AS "received"
+      FROM "ServiceRequest" t
+      JOIN "Customer" c ON c.id = t."customerId"
+      LEFT JOIN (SELECT "ticketId", SUM(amount) AS paid FROM "Payment" WHERE "ticketId" IS NOT NULL GROUP BY 1) p ON p."ticketId" = t.id
+      WHERE t.status IN ('CLOSED', 'INVOICED') AND t."closedAt" BETWEEN ${from} AND ${to} ${customerFilter}
       GROUP BY 1, c.id, c.name, c.mobile
-      ORDER BY 1, "total" DESC`;
+      ORDER BY 1, "billed" DESC`;
 
     return {
-      title: `Customer-wise sales & service (${unit}ly)`,
+      title: `Customer-wise service (by ${unit})`,
       columns: [
         { key: 'period', header: `Period (${unit})`, type: 'date', width: 16 },
         { key: 'customer', header: 'Customer', width: 28 },
         { key: 'mobile', header: 'Mobile', width: 14 },
-        { key: 'sales', header: 'Sales (₹)', type: 'money', width: 14 },
-        { key: 'service', header: 'Service (₹)', type: 'money', width: 14 },
-        { key: 'total', header: 'Total (₹)', type: 'money', width: 14 },
+        { key: 'serviceCalls', header: 'Calls closed', type: 'number' },
+        { key: 'billed', header: 'Billed (₹)', type: 'money', width: 14 },
         { key: 'received', header: 'Received (₹)', type: 'money', width: 14 },
-        { key: 'serviceCalls', header: 'Service calls', type: 'number' },
       ],
       rows,
-      totals: { sales: sum(rows, 'sales'), service: sum(rows, 'service'), total: sum(rows, 'total'), received: sum(rows, 'received'), serviceCalls: sum(rows, 'serviceCalls') },
-    };
-  }
-
-  async sparesConsumption({ from, to }: Range): Promise<ReportResult> {
-    const rows = await this.prisma.$queryRaw<Record<string, unknown>[]>`
-      SELECT sp."partNo" AS "partNo", sp.name AS "name",
-        SUM(ts.qty)::int AS "qty",
-        COALESCE(SUM(ts.qty) FILTER (WHERE ts.chargeable), 0)::int AS "chargeableQty",
-        COALESCE(SUM(ts.qty) FILTER (WHERE NOT ts.chargeable), 0)::int AS "freeQty",
-        COALESCE(SUM(ts.qty * ts."unitPrice") FILTER (WHERE ts.chargeable), 0)::float8 AS "chargeableValue",
-        COALESCE(SUM(ts.qty * ts."unitPrice") FILTER (WHERE NOT ts.chargeable), 0)::float8 AS "freeValue",
-        sp."stockQty" AS "inStock"
-      FROM "TicketSpare" ts
-      JOIN "SparePart" sp ON sp.id = ts."sparePartId"
-      WHERE ts."createdAt" BETWEEN ${from} AND ${to}
-      GROUP BY sp.id, sp."partNo", sp.name, sp."stockQty"
-      ORDER BY "qty" DESC`;
-
-    return {
-      title: 'Spares consumption',
-      columns: [
-        { key: 'partNo', header: 'Part no.', width: 14 },
-        { key: 'name', header: 'Part', width: 28 },
-        { key: 'qty', header: 'Total used', type: 'number' },
-        { key: 'chargeableQty', header: 'Chargeable qty', type: 'number' },
-        { key: 'freeQty', header: 'Warranty/AMC qty', type: 'number', width: 18 },
-        { key: 'chargeableValue', header: 'Chargeable value (₹)', type: 'money', width: 20 },
-        { key: 'freeValue', header: 'Free value (₹)', type: 'money', width: 16 },
-        { key: 'inStock', header: 'In stock now', type: 'number' },
-      ],
-      rows,
-      totals: { qty: sum(rows, 'qty'), chargeableValue: sum(rows, 'chargeableValue'), freeValue: sum(rows, 'freeValue') },
+      totals: { serviceCalls: sum(rows, 'serviceCalls'), billed: sum(rows, 'billed'), received: sum(rows, 'received') },
     };
   }
 

@@ -7,7 +7,7 @@ import {
 import { api, errorMessage } from '../api/client';
 import { useFetch } from '../hooks/useFetch';
 import { useAuth } from '../auth/AuthContext';
-import type { Asset, BillingStatus, Customer, CustomerBranch, Product, TicketStatus } from '../api/types';
+import type { Asset, Customer, CustomerBranch, Product, TicketStatus } from '../api/types';
 import { fmtDate, fmtDateTime, fmtMoney } from '../utils/format';
 import { StatusChip } from '../components/StatusChip';
 import { BranchesCard } from '../components/BranchesCard';
@@ -18,7 +18,6 @@ import { termsLabel } from './CustomersPage';
 type Detail = Customer & {
   assets: Asset[];
   branches: CustomerBranch[];
-  billing: BillingStatus;
   canDelete: boolean;
   tickets: { id: string; ticketNo: string; status: TicketStatus; problem: string; createdAt: string; customerBranch: { id: string; name: string } | null }[];
 };
@@ -70,7 +69,7 @@ export default function CustomerDetailPage() {
         {isAdmin && (
           <>
             <Button variant="outlined" onClick={() => setEditOpen(true)}>Edit</Button>
-            <Tooltip title={c.canDelete ? '' : 'This customer has requests, job cards or AMC contracts, so it cannot be deleted'}>
+            <Tooltip title={c.canDelete ? '' : 'This customer has requests, past job cards or AMC contracts, so it cannot be deleted'}>
               <span><Button color="error" disabled={!c.canDelete} onClick={remove}>Delete</Button></span>
             </Tooltip>
           </>
@@ -86,20 +85,7 @@ export default function CustomerDetailPage() {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             <Typography variant="h6">Payment terms</Typography>
             <Chip label={termsLabel(c)} />
-            {c.billing.blocked && <Chip color="error" label="Billing blocked" />}
           </Box>
-          <Typography variant="body2" color="text.secondary">
-            Outstanding: {fmtMoney(c.billing.outstanding)}
-            {c.billing.overdueAmount > 0 && ` · Overdue: ${fmtMoney(c.billing.overdueAmount)}`}
-          </Typography>
-          {c.billing.blocked && (
-            <Alert severity="error">
-              New invoices cannot be raised for this customer until the overdue amount is paid:{' '}
-              {c.billing.overdue.map((i, n) => (
-                <span key={i.id}>{n > 0 && ', '}<RouterLink to={`/invoices/${i.id}`}>{i.invoiceNo}</RouterLink> ({fmtMoney(i.balance)}, due {fmtDate(i.dueDate)})</span>
-              ))}
-            </Alert>
-          )}
         </CardContent>
       </Card>
 

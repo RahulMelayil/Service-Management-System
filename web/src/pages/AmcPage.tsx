@@ -146,7 +146,7 @@ export default function AmcPage() {
           </Box>
           <TextField label="What is covered (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} multiline minRows={2}
             helperText="e.g. 12 desktops and 2 printers at Branch A" />
-          <Typography variant="body2" color="text.secondary">Bill the AMC fee from Job Cards → New job card.</Typography>
+          <Typography variant="body2" color="text.secondary">Bill the AMC fee in your billing application.</Typography>
         </DialogContent>
         <DialogActions><Button onClick={() => setOpen(false)}>Cancel</Button><Button variant="contained" disabled={!customer || !value} onClick={create}>Create</Button></DialogActions>
       </Dialog>

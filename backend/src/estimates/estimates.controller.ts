@@ -55,8 +55,8 @@ export class EstimatesController {
   }
 
   @Post(':id/convert')
-  convert(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
-    return this.estimates.convert(id, user);
+  convert(@Param('id', ParseUUIDPipe) id: string) {
+    return this.estimates.convert(id);
   }
 
   @Delete(':id')

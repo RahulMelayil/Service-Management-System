@@ -14,14 +14,12 @@ import { CustomersModule } from './customers/customers.module.js';
 import { TicketsModule } from './tickets/tickets.module.js';
 import { SlaModule } from './sla/sla.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
-import { InvoicesModule } from './invoices/invoices.module.js';
 import { ReportsModule } from './reports/reports.module.js';
 import { TadaModule } from './tada/tada.module.js';
 import { FieldModule } from './field/field.module.js';
 import { MeModule } from './me/me.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
 import { AmcModule } from './amc/amc.module.js';
-import { PurchasingModule } from './purchasing/purchasing.module.js';
 import { EstimatesModule } from './estimates/estimates.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AccessModule } from './access/access.module.js';
@@ -45,14 +43,12 @@ import { VisitsModule } from './visits/visits.module.js';
     TicketsModule,
     SlaModule,
     DashboardModule,
-    InvoicesModule,
     ReportsModule,
     TadaModule,
     FieldModule,
     MeModule,
     FeedbackModule,
     AmcModule,
-    PurchasingModule,
     EstimatesModule,
     AuditModule,
     AccessModule,

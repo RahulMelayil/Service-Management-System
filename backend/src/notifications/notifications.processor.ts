@@ -39,7 +39,7 @@ export class NotificationsProcessor extends WorkerHost {
       case 'TICKET_CLOSED': {
         const t = await this.ticket(e.ticketId);
         const totals = computeTicketTotals(t);
-        await this.sms.send(t.customer.mobile, `Request ${t.ticketNo} is completed. Amount ₹${totals.total}, paid ₹${totals.paid}. Thank you!`);
+        await this.sms.send(t.customer.mobile, `Request ${t.ticketNo} is completed.${t.closeBillNo ? ` Bill no. ${t.closeBillNo}.` : ''} Amount received ₹${totals.paid}. Thank you!`);
         break;
       }
       case 'TADA_SUBMITTED': {

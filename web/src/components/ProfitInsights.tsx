@@ -162,7 +162,7 @@ export function ProfitInsights({ tiles }: { tiles?: DashboardSummary['profit'] }
               </Box>
               <Pager pager={pager} total={rows.length} />
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                Income is the bill amount and cost is the cost of the service, both entered when a request is closed, counted in the month it was closed. Dealer purchases and stock are not included. Profit is income less cost and margin is profit as a percentage of income. Requests closed before these figures were recorded are left out.
+                Income is the bill amount and cost is the cost of the service, both entered when a request is closed, counted in the month it was closed. Profit is income less cost and margin is profit as a percentage of income. Requests closed before these figures were recorded are left out.
               </Typography>
             </>
           )}

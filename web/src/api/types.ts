@@ -40,7 +40,6 @@ export interface Customer {
   creditDays: number;
   referredBy?: string | null; // whose reference (c/o) this customer came through
   userId?: string | null;
-  billingBlocked?: boolean; // list only
   canDelete?: boolean; // false once the customer has requests, invoices or AMC contracts
   _count?: { tickets: number; assets: number; invoices?: number; amcContracts?: number; branches?: number };
 }
@@ -68,65 +67,6 @@ export interface CustomerBranch {
   _count?: { assets: number; tickets: number; invoices: number };
 }
 
-export interface BillingStatus {
-  blocked: boolean;
-  outstanding: number;
-  overdueAmount: number;
-  overdue: { id: string; invoiceNo: string; dueDate: string | null; balance: number }[];
-}
-
-export interface Dealer {
-  id: string;
-  name: string;
-  contactPerson: string | null;
-  mobile: string | null;
-  email: string | null;
-  gstin: string | null;
-  address: string | null;
-  city: string | null;
-  isActive: boolean;
-  creditDays: number; // days the dealer allows before payment is due
-  payable?: number; // what we owe this dealer
-  overduePayable?: number; // the part of it past due
-  canDelete?: boolean;
-  _count?: { purchases: number };
-}
-
-export type PurchaseStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
-
-export interface PurchaseRow {
-  id: string;
-  invoiceNo: string;
-  invoiceDate: string;
-  dueDate: string | null;
-  subtotal: string;
-  taxAmount: string;
-  total: string;
-  amountPaid: string;
-  status: PurchaseStatus;
-  balance: number;
-  isOverdue: boolean;
-  notes: string | null;
-  dealer: { id: string; name: string };
-  _count: { items: number };
-}
-
-export interface PurchaseDetail extends Omit<PurchaseRow, '_count'> {
-  createdBy: { name: string };
-  payments: { id: string; amount: string; mode: PaymentMode; reference: string | null; paidAt: string; createdBy: { name: string } }[];
-  items: { id: string; qty: number; unitCost: string; gstRate: string; total: string; sparePart: { id: string; partNo: string; name: string; stockQty: number } }[];
-}
-
-export interface StockMovementRow {
-  id: string;
-  qty: number;
-  type: 'OPENING' | 'PURCHASE' | 'PURCHASE_REVERSAL' | 'TICKET_USE' | 'TICKET_RETURN' | 'ADJUSTMENT';
-  note: string | null;
-  balanceAfter: number;
-  createdAt: string;
-  createdBy: { name: string } | null;
-}
-
 export interface Product {
   id: string;
   category: string;
@@ -146,17 +86,6 @@ export interface Asset {
   customerBranchId?: string | null;
   customerBranch?: { id: string; name: string } | null;
   product: Product;
-}
-
-export interface SparePart {
-  id: string;
-  partNo: string;
-  name: string;
-  hsnCode: string | null;
-  unitPrice: string;
-  gstRate: string;
-  stockQty: number;
-  minStock: number;
 }
 
 export interface UserRow {
@@ -233,11 +162,10 @@ export interface TicketDetail extends Omit<TicketListItem, 'customer' | 'assigne
     createdAt: string;
     changedBy: { id: string; name: string; role: Role };
   }[];
-  spares: { id: string; qty: number; unitPrice: string; gstRate: string; chargeable: boolean; sparePart: { id: string; partNo: string; name: string } }[];
   charges: { id: string; type: ChargeType; description: string | null; amount: string; gstRate: string }[];
   payments: { id: string; amount: string; mode: PaymentMode; reference: string | null; paidAt: string; collectedBy: { id: string; name: string } }[];
   totals: { taxable: number; tax: number; total: number; paid: number; balance: number };
-  invoice?: { id: string; invoiceNo: string } | null;
+  invoice?: { id: string; invoiceNo: string; total: string; amountPaid: string } | null; // only on older requests that had a job card
   feedback?: { rating: number; comment: string | null } | null;
 }
 
@@ -253,21 +181,13 @@ export interface DashboardSummary {
     followUpsDue: number; // today or earlier
     followUpsOverdue: number; // earlier than today
     converted: number; // last 6 months
-    conversionRate: number; // % of estimates made in the last 6 months that became invoices
+    conversionRate: number; // % of estimates made in the last 6 months that were converted
   };
   collectedToday?: number;
   collectedThisMonth?: number;
   staffMoney?: { collected: { count: number; amount: number }; reimbursed: { count: number; amount: number } }; // this month, rejected left out
   paymentPending?: number; // billed requests whose payment has not been collected
   engineers?: EngineerLoad[];
-  // everyone except engineers; customers see their own invoices
-  invoices?: {
-    unpaid: { count: number; amount: number }; // unpaid + part-paid, amount = balance still owed
-    partial: { count: number };
-    paid: { count: number; amount: number };
-    overdue: { count: number; amount: number };
-  };
-  blockedCustomers?: number; // staff only: customers whose billing is on hold
   profit?: {
     month: string; // "2026-10"
     jobs: number;
@@ -277,7 +197,6 @@ export interface DashboardSummary {
     margin: number | null; // % of income
     previous: { month: string; profit: number; margin: number | null } | null;
   };
-  payables?: { unpaid: { count: number; amount: number }; overdue: { count: number; amount: number } }; // owed to dealers
   // customers only
   total?: number;
   pending?: number;
@@ -294,45 +213,8 @@ export interface DashboardSummary {
 
 // ---------- Phase 2 ----------
 
-export type InvoiceStatus = 'UNPAID' | 'PARTIAL' | 'PAID' | 'CANCELLED';
 export type ClaimStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'PAID';
 export type VehicleType = 'TWO_WHEELER' | 'FOUR_WHEELER' | 'PUBLIC_TRANSPORT' | 'OTHER';
-
-export interface InvoiceRow {
-  id: string;
-  invoiceNo: string;
-  type: 'SALES' | 'SERVICE';
-  status: InvoiceStatus;
-  invoiceDate: string;
-  dueDate: string | null;
-  isOverdue?: boolean;
-  total: string;
-  amountPaid: string;
-  customer: { id: string; name: string; mobile: string };
-  customerBranch?: { id: string; name: string } | null;
-  section?: { id: string; name: string; inchargeName?: string | null } | null;
-  ticket: { id: string; ticketNo: string } | null;
-}
-
-export interface InvoiceDetail extends Omit<InvoiceRow, 'customer' | 'customerBranch'> {
-  canEdit: boolean;
-  customerBranch: CustomerBranch | null;
-  section?: { id: string; name: string; inchargeName?: string | null } | null;
-  subtotal: string;
-  cgst: string;
-  sgst: string;
-  igst: string;
-  isInterState: boolean;
-  placeOfSupply: string | null;
-  notes: string | null;
-  balance: number;
-  customer: Customer;
-  roundOff: string;
-  items: { id: string; productId?: string | null; description: string; hsnSac: string | null; qty: string; unit: string; unitPrice: string; gstRate: string; taxable: string; taxAmount: string; total: string }[];
-  payments: { id: string; amount: string; mode: PaymentMode; reference: string | null; paidAt: string; collectedBy: { name: string } }[];
-  createdBy: { name: string };
-  company: DocCompany;
-}
 
 export type EstimateStatus = 'OPEN' | 'CONVERTED' | 'LOST' | 'CANCELLED';
 
@@ -349,7 +231,6 @@ export interface EstimateRow {
   customer: { id: string; name: string; mobile: string };
   customerBranch: { id: string; name: string } | null;
   section?: { id: string; name: string; inchargeName?: string | null } | null;
-  invoice: { id: string; invoiceNo: string } | null;
 }
 
 export interface EstimateDetail extends Omit<EstimateRow, 'customer' | 'customerBranch'> {
@@ -365,7 +246,7 @@ export interface EstimateDetail extends Omit<EstimateRow, 'customer' | 'customer
   customer: Customer;
   customerBranch: CustomerBranch | null;
   section?: { id: string; name: string; inchargeName?: string | null } | null;
-  items: InvoiceDetail['items'];
+  items: { id: string; productId?: string | null; description: string; hsnSac: string | null; qty: string; unit: string; unitPrice: string; gstRate: string; taxable: string; taxAmount: string; total: string }[];
   createdBy: { name: string };
   closedAt: string | null;
   followUps: { id: string; note: string; contactedAt: string; nextFollowUpAt: string | null; createdBy: { name: string } }[];
@@ -447,19 +328,13 @@ export interface AuditEntry {
   ip: string | null;
 }
 
-export interface OverduePayments {
-  count: number;
-  amount: number;
-  items: { id: string; invoiceNo: string; dealer: { id: string; name: string; mobile: string | null }; dueDate: string; balance: number; daysOverdue: number }[];
-}
-
 export interface AnalyticsRow {
   id: string;
   name: string;
   total: number;
   count: number;
   months: Record<string, number>;
-  lastInvoiceAt?: string | null; // customers only
+  lastBilledAt?: string | null;
 }
 
 export interface AnalyticsBlock {
@@ -471,7 +346,6 @@ export interface AnalyticsBlock {
 export interface Analytics {
   months: string[]; // "2026-10"
   customers?: AnalyticsBlock; // monthly sales to each customer (only if the role may see it)
-  dealers?: AnalyticsBlock; // monthly purchases from each dealer (only if the role may see it)
 }
 
 export interface EstimateOverview {
@@ -491,7 +365,6 @@ export interface EstimateOverview {
   converted: {
     id: string; estimateNo: string; customer: { id: string; name: string }; estimateDate: string; convertedAt: string | null;
     total: number; daysToConvert: number | null;
-    invoice: { id: string; invoiceNo: string; total: number; status: InvoiceStatus } | null;
   }[];
   lostReasons: { reason: string; count: number }[];
   followUps: {

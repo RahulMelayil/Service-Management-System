@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import SignatureScreen, { type SignatureViewRef } from 'react-native-signature-canvas';
-import { api, money } from '../../src/api';
+import { api } from '../../src/api';
 import { Btn, C, Card, Field, s } from '../../src/ui';
 
 const MODES = ['CASH', 'UPI', 'CARD', 'CHEQUE', 'CREDIT'] as const;
@@ -21,19 +21,20 @@ export default function CloseCall() {
   const [signature, setSignature] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [scrollEnabled, setScrollEnabled] = useState(true);
-  const [total, setTotal] = useState<number | null>(null);
 
   useEffect(() => {
     api<{ totals: { balance: number } }>(`/tickets/${id}`)
       .then((t) => {
-        setTotal(t.totals.balance);
         setAmount(t.totals.balance > 0 ? String(t.totals.balance) : '');
       })
       .catch(() => undefined);
   }, [id]);
 
   const submit = async () => {
-    if (billNo.trim() === '' || billAmount.trim() === '' || cost.trim() === '') return Alert.alert('Bill details needed', 'Enter the bill number, bill amount and cost.');
+    const bad = (v: string) => v.trim() === '' || !(Number(v) >= 0);
+    if (billNo.trim() === '' || bad(billAmount) || bad(cost)) return Alert.alert('Bill details needed', 'Enter the bill number, bill amount and cost.');
+    if (mode !== 'CREDIT' && bad(amount)) return Alert.alert('Amount needed', 'Enter the amount collected, or choose "Not paid".');
+    const collected = mode === 'CREDIT' ? 0 : Number(amount);
     if (!signature) return Alert.alert('Signature needed', 'Ask the customer to sign and tap "Save signature".');
     setBusy(true);
     try {
@@ -45,8 +46,8 @@ export default function CloseCall() {
           billNo: billNo.trim(),
           billAmount: Number(billAmount),
           cost: Number(cost),
-          paymentCollected: mode !== 'CREDIT' && Number(amount) > 0,
-          payment: mode !== 'CREDIT' && Number(amount) > 0 ? { amount: Number(amount), mode, reference: reference || undefined } : undefined,
+          amountCollected: collected,
+          payments: collected > 0 ? [{ amount: collected, mode, reference: reference || undefined }] : undefined,
         },
       });
       Alert.alert('Call closed', 'The customer will receive an SMS summary.');
@@ -70,7 +71,7 @@ export default function CloseCall() {
         <Field label="Cost (₹)" value={cost} onChangeText={setCost} keyboardType="decimal-pad" />
       </Card>
       <Card>
-        <Text style={s.h2}>Payment {total !== null ? `· due ${money(total)}` : ''}</Text>
+        <Text style={s.h2}>Amount collected</Text>
         <View style={[s.row, { flexWrap: 'wrap', marginBottom: 8 }]}>
           {MODES.map((m) => (
             <Pressable key={m} onPress={() => setMode(m)}
@@ -81,7 +82,7 @@ export default function CloseCall() {
         </View>
         {mode !== 'CREDIT' && (
           <>
-            <Field label="Amount received (₹)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+            <Field label="Amount collected (₹)" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
             {mode !== 'CASH' && <Field label="Reference (UPI / cheque no.)" value={reference} onChangeText={setReference} />}
           </>
         )}

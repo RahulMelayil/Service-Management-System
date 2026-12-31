@@ -38,9 +38,9 @@ export default function EstimateDetailPage() {
   };
 
   const convert = () => run(async () => {
-    if (!confirm(`Create a job card from ${e.estimateNo}?`)) return;
-    const { data } = await api.post<{ id: string }>(`/estimates/${e.id}/convert`);
-    navigate(`/invoices/${data.id}`);
+    if (!confirm(`Mark ${e.estimateNo} as converted? The customer has agreed and it no longer needs follow-up.`)) return;
+    const { data } = await api.post<EstimateDetail>(`/estimates/${e.id}/convert`);
+    setData(data);
   });
   const cancel = () => run(async () => {
     if (!confirm(`Cancel ${e.estimateNo}?`)) return;
@@ -78,11 +78,10 @@ export default function EstimateDetailPage() {
       <Box className="no-print" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
         <Button variant="contained" onClick={() => window.print()}>Print / Save PDF</Button>
         {e.canEdit && <Button variant="outlined" component={RouterLink} to={`/estimates/${e.id}/edit`}>Edit</Button>}
-        {open && <Button variant="outlined" color="success" disabled={busy} onClick={convert}>Convert to job card</Button>}
+        {open && <Button variant="outlined" color="success" disabled={busy} onClick={convert}>Mark as converted</Button>}
         {open && <Button disabled={busy} onClick={cancel}>Cancel estimate</Button>}
         {hasRole('SUPER_ADMIN') && e.status !== 'CONVERTED' && <Button color="error" disabled={busy} onClick={remove}>Delete</Button>}
         <Chip size="small" color={ESTIMATE_COLOR[e.status]} label={statusLabel} />
-        {e.invoice && <Button size="small" component={RouterLink} to={`/invoices/${e.invoice.id}`}>Job card {e.invoice.invoiceNo}</Button>}
       </Box>
       {err && <Alert className="no-print" severity="error" onClose={() => setErr('')}>{err}</Alert>}
 
@@ -99,7 +98,7 @@ export default function EstimateDetailPage() {
           {open && !e.followUpDue && e.nextFollowUpAt && <Typography variant="body2">Next follow-up: <b>{fmtDate(e.nextFollowUpAt)}</b></Typography>}
           {open && !e.nextFollowUpAt && <Typography variant="body2" color="text.secondary">No further follow-up is scheduled, so no reminder will be sent. Log a follow-up to set a date, or close it as not converted.</Typography>}
           {e.status === 'LOST' && <Alert severity="warning">Closed without an order{e.closedAt ? ` on ${fmtDate(e.closedAt)}` : ''}. Reason: {e.lostReason ?? 'not recorded'}</Alert>}
-          {e.status === 'CONVERTED' && <Alert severity="success">Converted to job card {e.invoice?.invoiceNo ?? ''}{e.closedAt ? ` on ${fmtDate(e.closedAt)}` : ''}.</Alert>}
+          {e.status === 'CONVERTED' && <Alert severity="success">Converted{e.closedAt ? ` on ${fmtDate(e.closedAt)}` : ''}.</Alert>}
 
           {e.followUps.length === 0 && <Typography variant="body2" color="text.secondary">No follow-ups logged yet.</Typography>}
           {e.followUps.map((f) => (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 import {
-  Alert, Box, Button, Card, CardContent, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Alert, Box, Button, Card, CardContent, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
 import dayjs from 'dayjs';
 import { useFetch } from '../hooks/useFetch';
@@ -29,71 +29,15 @@ function Stat({ title, value, tone, to }: { title: string; value: string | numbe
   );
 }
 
-/** Unpaid / paid / overdue job cards. Each tile opens the job card list already filtered. */
-function InvoiceTiles({ data, mine, branchId }: { data: DashboardSummary; mine?: boolean; branchId?: string }) {
-  const inv = data.invoices;
-  if (!inv) return null;
-  const to = (payment: string) => (mine ? `/my-invoices?payment=${payment}${branchId ? `&branch=${branchId}` : ''}` : `/invoices?payment=${payment}`);
-  const tile = (title: string, payment: string, count: number, amount: number, tone?: 'error.main' | 'success.main' | 'warning.main', note?: string) => (
-    <Card component={RouterLink} to={to(payment)} sx={{ textDecoration: 'none', color: 'inherit', '&:hover': { borderColor: 'primary.main' } }}>
-      <CardContent>
-        <Typography variant="body2" color="text.secondary">{title}</Typography>
-        <Typography variant="h4" fontWeight={600} color={count ? tone : undefined}>{count}</Typography>
-        <Typography variant="body2" color="text.secondary">{fmtMoney(amount)}{note ? ` · ${note}` : ''}</Typography>
-      </CardContent>
-    </Card>
-  );
-  return (
-    <Box>
-      <Typography variant="h6" sx={{ mb: 1 }}>Job cards</Typography>
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
-        {tile('Unpaid job cards', 'unpaid', inv.unpaid.count, inv.unpaid.amount, 'warning.main', inv.partial.count ? `${inv.partial.count} part-paid` : 'balance due')}
-        {tile('Overdue', 'overdue', inv.overdue.count, inv.overdue.amount, 'error.main', 'past due date')}
-        {tile('Paid job cards', 'paid', inv.paid.count, inv.paid.amount, 'success.main', 'received')}
-      </Box>
-      {!mine && !!data.blockedCustomers && (
-        <Typography variant="body2" color="error" sx={{ mt: 1 }}>
-          Billing is blocked for {data.blockedCustomers} customer{data.blockedCustomers > 1 ? 's' : ''} with overdue job cards.
-        </Typography>
-      )}
-    </Box>
-  );
-}
-
-/** What we owe dealers. Tiles open the purchase list already filtered. */
-function PayableTiles({ data }: { data: DashboardSummary }) {
-  const p = data.payables;
-  if (!p) return null;
-  const tile = (title: string, filter: string, count: number, amount: number, tone?: 'error.main' | 'warning.main') => (
-    <Card component={RouterLink} to={`/purchases?payment=${filter}`} sx={{ textDecoration: 'none', color: 'inherit', '&:hover': { borderColor: 'primary.main' } }}>
-      <CardContent>
-        <Typography variant="body2" color="text.secondary">{title}</Typography>
-        <Typography variant="h4" fontWeight={600} color={count ? tone : undefined}>{count}</Typography>
-        <Typography variant="body2" color="text.secondary">{fmtMoney(amount)}</Typography>
-      </CardContent>
-    </Card>
-  );
-  return (
-    <Box>
-      <Typography variant="h6" sx={{ mb: 1 }}>Payable to dealers</Typography>
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}>
-        {tile('Unpaid dealer invoices', 'unpaid', p.unpaid.count, p.unpaid.amount, 'warning.main')}
-        {tile('Overdue to dealers', 'overdue', p.overdue.count, p.overdue.amount, 'error.main')}
-      </Box>
-    </Box>
-  );
-}
-
 const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
 const short = (v: number) => (v ? `₹${compact.format(v)}` : '–');
 
-/** Monthly totals as bars, then a customer-by-month (or dealer-by-month) table, busiest first. */
-function AnalyticsTable({ block, months, kind }: { block: AnalyticsBlock; months: string[]; kind: 'customers' | 'dealers' }) {
+/** Monthly totals as bars, then a customer-by-month table, busiest first. */
+function AnalyticsTable({ block, months }: { block: AnalyticsBlock; months: string[] }) {
   const navigate = useNavigate();
   const pager = usePager();
   const max = Math.max(...Object.values(block.monthTotals), 1);
   const rows = block.rows.slice(pager.page * pager.limit, (pager.page + 1) * pager.limit);
-  const noun = kind === 'customers' ? 'sales' : 'purchases';
 
   return (
     <>
@@ -104,7 +48,7 @@ function AnalyticsTable({ block, months, kind }: { block: AnalyticsBlock; months
             <Tooltip key={m} title={`${dayjs(m + '-01').format('MMMM YYYY')}: ${fmtMoney(v)}`}>
               <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                 <Typography variant="caption" sx={{ mb: 0.25 }}>{short(v)}</Typography>
-                <Box sx={{ width: '100%', maxWidth: 56, height: `${Math.max((v / max) * 80, v ? 2 : 0)}%`, bgcolor: kind === 'customers' ? 'primary.main' : 'secondary.main', borderRadius: '3px 3px 0 0' }} />
+                <Box sx={{ width: '100%', maxWidth: 56, height: `${Math.max((v / max) * 80, v ? 2 : 0)}%`, bgcolor: 'primary.main', borderRadius: '3px 3px 0 0' }} />
                 <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>{dayjs(m + '-01').format(months.length > 6 ? 'MMM YY' : 'MMM')}</Typography>
               </Box>
             </Tooltip>
@@ -112,45 +56,43 @@ function AnalyticsTable({ block, months, kind }: { block: AnalyticsBlock; months
         })}
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        Total {noun} in this period: <b>{fmtMoney(block.grandTotal)}</b> across {block.rows.length} {kind === 'customers' ? 'customer' : 'dealer'}{block.rows.length === 1 ? '' : 's'}.
+        Total sales in this period: <b>{fmtMoney(block.grandTotal)}</b> across {block.rows.length} customer{block.rows.length === 1 ? '' : 's'}.
       </Typography>
       <Box sx={{ overflowX: 'auto' }}>
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>{kind === 'customers' ? 'Customer' : 'Dealer'}</TableCell>
+              <TableCell>Customer</TableCell>
               {months.map((m) => <TableCell key={m} align="right">{dayjs(m + '-01').format('MMM YY')}</TableCell>)}
               <TableCell align="right">Total</TableCell>
               <TableCell align="right">Share</TableCell>
-              <TableCell align="right">{kind === 'customers' ? 'Job cards' : 'Purchases'}</TableCell>
-              {kind === 'customers' && <TableCell>Last billed</TableCell>}
+              <TableCell align="right">Calls billed</TableCell>
+              <TableCell>Last billed</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {rows.map((r) => {
-              const days = r.lastInvoiceAt ? dayjs().diff(dayjs(r.lastInvoiceAt), 'day') : null;
+              const days = r.lastBilledAt ? dayjs().diff(dayjs(r.lastBilledAt), 'day') : null;
               return (
-                <TableRow key={r.id} hover sx={{ cursor: kind === 'customers' ? 'pointer' : undefined }} onClick={() => kind === 'customers' && navigate(`/customers/${r.id}`)}>
+                <TableRow key={r.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/customers/${r.id}`)}>
                   <TableCell sx={{ fontWeight: 600 }}>{r.name}</TableCell>
                   {months.map((m) => <TableCell key={m} align="right" sx={{ color: r.months[m] ? undefined : 'text.disabled' }}>{short(r.months[m] ?? 0)}</TableCell>)}
                   <TableCell align="right" sx={{ fontWeight: 600 }}>{fmtMoney(r.total)}</TableCell>
                   <TableCell align="right">{block.grandTotal ? `${((r.total / block.grandTotal) * 100).toFixed(1)}%` : '–'}</TableCell>
                   <TableCell align="right">{r.count}</TableCell>
-                  {kind === 'customers' && (
-                    <TableCell sx={{ whiteSpace: 'nowrap', color: days !== null && days > 60 ? 'warning.main' : undefined }}>
-                      {days === null ? '—' : days === 0 ? 'Today' : `${days} day${days > 1 ? 's' : ''} ago`}
-                    </TableCell>
-                  )}
+                  <TableCell sx={{ whiteSpace: 'nowrap', color: days !== null && days > 60 ? 'warning.main' : undefined }}>
+                    {days === null ? '—' : days === 0 ? 'Today' : `${days} day${days > 1 ? 's' : ''} ago`}
+                  </TableCell>
                 </TableRow>
               );
             })}
-            {block.rows.length === 0 && <TableRow><TableCell colSpan={months.length + 5} align="center">No {noun} in this period</TableCell></TableRow>}
+            {block.rows.length === 0 && <TableRow><TableCell colSpan={months.length + 5} align="center">No sales in this period</TableCell></TableRow>}
             {block.rows.length > 0 && (
               <TableRow sx={{ '& td': { fontWeight: 700 } }}>
-                <TableCell>All {kind}</TableCell>
+                <TableCell>All customers</TableCell>
                 {months.map((m) => <TableCell key={m} align="right">{short(block.monthTotals[m] ?? 0)}</TableCell>)}
                 <TableCell align="right">{fmtMoney(block.grandTotal)}</TableCell>
-                <TableCell colSpan={kind === 'customers' ? 3 : 2} />
+                <TableCell colSpan={3} />
               </TableRow>
             )}
           </TableBody>
@@ -161,9 +103,8 @@ function AnalyticsTable({ block, months, kind }: { block: AnalyticsBlock; months
   );
 }
 
-/** Customer-wise sales and dealer-wise purchases by month, for managers. */
-function AnalyticsSection({ sales, purchases }: { sales: boolean; purchases: boolean }) {
-  const [view, setView] = useState<'customers' | 'dealers'>(sales ? 'customers' : 'dealers');
+/** Customer-wise sales by month, for managers. */
+function AnalyticsSection() {
   const [months, setMonths] = useState(6);
   const { data, error } = useFetch<Analytics>(`/dashboard/analytics?months=${months}`);
 
@@ -171,22 +112,16 @@ function AnalyticsSection({ sales, purchases }: { sales: boolean; purchases: boo
     <Card>
       <CardContent>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 2 }}>
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>Monthly {view === 'customers' ? 'sales by customer' : 'purchases by dealer'}</Typography>
-          {sales && purchases && (
-            <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, v) => v && setView(v)}>
-              <ToggleButton value="customers">Sales to customers</ToggleButton>
-              <ToggleButton value="dealers">Purchases from dealers</ToggleButton>
-            </ToggleButtonGroup>
-          )}
+          <Typography variant="h6" sx={{ flexGrow: 1 }}>Monthly sales by customer</Typography>
           <TextField size="small" select value={months} onChange={(e) => setMonths(Number(e.target.value))} sx={{ minWidth: 140 }}>
             {[3, 6, 12].map((m) => <MenuItem key={m} value={m}>Last {m} months</MenuItem>)}
           </TextField>
         </Box>
         {error && <Alert severity="error">{error}</Alert>}
-        {data && data[view] && <AnalyticsTable key={view + months} block={data[view]!} months={data.months} kind={view} />}
-        {view === 'customers' && data && (
+        {data?.customers && <AnalyticsTable key={months} block={data.customers} months={data.months} />}
+        {data && (
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-            Sales are job card totals, cancelled job cards excluded. A customer not billed for over 60 days is shown in orange, a prompt to get in touch.
+            Sales are the bill amounts entered when requests were closed. A customer not billed for over 60 days is shown in orange, a prompt to get in touch.
           </Typography>
         )}
       </CardContent>
@@ -216,7 +151,6 @@ function CustomerDashboard({ data, branches, branchId, onBranch }: { data: Dashb
           <Stat title="Closed" value={data.closed ?? 0} tone="success.main" to={`/tickets?bucket=closed${q}`} />
         </Box>
       )}
-      <InvoiceTiles data={data} mine branchId={branchId} />
       {data.recent && <Card sx={{ overflowX: 'auto' }}>
         <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>Recent requests{branchName ? ` · ${branchName}` : ''} <Typography component="span" variant="body2" color="text.secondary">(last 5)</Typography></Typography>
@@ -300,13 +234,9 @@ export default function DashboardPage() {
               <Stat title="Reimbursed amount (this month)" value={fmtMoney(data.staffMoney.reimbursed.amount)} to={`/reimbursements${user?.role === 'ENGINEER' ? `?staffId=${user.id}` : ''}`} />
             </Box>
           )}
-          <InvoiceTiles data={data} />
-          <PayableTiles data={data} />
           {data.sections.includes('profit') && <ProfitInsights tiles={data.profit} />}
           {data.estimates && <EstimateInsights tiles={data.estimates} />}
-          {(data.sections.includes('analyticsSales') || data.sections.includes('analyticsPurchases')) && (
-            <AnalyticsSection sales={data.sections.includes('analyticsSales')} purchases={data.sections.includes('analyticsPurchases')} />
-          )}
+          {data.sections.includes('analyticsSales') && <AnalyticsSection />}
           {data.sections.includes('engineerPerformance') && <EngineerPerformance />}
           {data.sections.includes('engineerMoney') && <EngineerMoney />}
         </>

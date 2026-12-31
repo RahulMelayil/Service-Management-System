@@ -14,11 +14,7 @@ import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalance
 import PriceCheckOutlinedIcon from '@mui/icons-material/PriceCheckOutlined';
 import BuildCircleOutlinedIcon from '@mui/icons-material/BuildCircleOutlined';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
-import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import EventRepeatOutlinedIcon from '@mui/icons-material/EventRepeatOutlined';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
-import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import DirectionsCarOutlinedIcon from '@mui/icons-material/DirectionsCarOutlined';
 import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined';
@@ -42,8 +38,8 @@ const SIDEBAR_BG = 'linear-gradient(180deg, #102A43 0%, #0d3552 100%)';
 
 const ICONS: Record<string, ElementType> = {
   dashboard: DashboardOutlinedIcon, tickets: ConfirmationNumberOutlinedIcon, add: AddCircleOutlineIcon, customers: PeopleOutlineIcon,
-  estimates: RequestQuoteOutlinedIcon, invoices: ReceiptLongOutlinedIcon, amc: EventRepeatOutlinedIcon, spares: Inventory2OutlinedIcon,
-  dealers: LocalShippingOutlinedIcon, purchases: ShoppingCartOutlinedIcon, reports: AssessmentOutlinedIcon, tada: DirectionsCarOutlinedIcon,
+  estimates: RequestQuoteOutlinedIcon, amc: EventRepeatOutlinedIcon,
+  reports: AssessmentOutlinedIcon, tada: DirectionsCarOutlinedIcon,
   branches: BusinessOutlinedIcon, users: ManageAccountsOutlinedIcon, policy: PaymentsOutlinedIcon, access: AdminPanelSettingsOutlinedIcon, audit: HistoryOutlinedIcon,
   sla: TimerOutlinedIcon, wallet: AccountBalanceWalletOutlinedIcon, claims: PriceCheckOutlinedIcon, centres: BuildCircleOutlinedIcon, visits: PlaceOutlinedIcon, ratings: StarBorderIcon,
 };

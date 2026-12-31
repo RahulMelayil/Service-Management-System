@@ -6,7 +6,7 @@ import { useFetch } from '../hooks/useFetch';
 import { usePager } from '../hooks/usePager';
 import { Pager } from './Pager';
 import type { DashboardSummary, EstimateOverview } from '../api/types';
-import { fmtDate, fmtMoney, label } from '../utils/format';
+import { fmtDate, fmtMoney } from '../utils/format';
 
 type Tone = 'error.main' | 'success.main' | 'warning.main';
 
@@ -89,7 +89,7 @@ function Conversions({ rows: all }: { rows: EstimateOverview['converted'] }) {
       <Box sx={{ overflowX: 'auto' }}>
         <Table size="small">
           <TableHead>
-            <TableRow><TableCell>Estimate</TableCell><TableCell>Customer</TableCell><TableCell>Estimate date</TableCell><TableCell>Converted on</TableCell><TableCell align="right">Took</TableCell><TableCell align="right">Estimate</TableCell><TableCell>Invoice</TableCell><TableCell>Invoice status</TableCell></TableRow>
+            <TableRow><TableCell>Estimate</TableCell><TableCell>Customer</TableCell><TableCell>Estimate date</TableCell><TableCell>Converted on</TableCell><TableCell align="right">Took</TableCell><TableCell align="right">Estimate</TableCell></TableRow>
           </TableHead>
           <TableBody>
             {rows.map((r) => (
@@ -100,11 +100,9 @@ function Conversions({ rows: all }: { rows: EstimateOverview['converted'] }) {
                 <TableCell>{fmtDate(r.convertedAt)}</TableCell>
                 <TableCell align="right">{r.daysToConvert === null ? '—' : r.daysToConvert === 0 ? 'Same day' : `${r.daysToConvert} d`}</TableCell>
                 <TableCell align="right">{fmtMoney(r.total)}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}>{r.invoice ? <RouterLink to={`/invoices/${r.invoice.id}`}>{r.invoice.invoiceNo}</RouterLink> : '—'}</TableCell>
-                <TableCell>{r.invoice ? <Chip size="small" label={label(r.invoice.status)} color={r.invoice.status === 'PAID' ? 'success' : r.invoice.status === 'CANCELLED' ? 'default' : 'warning'} /> : '—'}</TableCell>
               </TableRow>
             ))}
-            {all.length === 0 && <TableRow><TableCell colSpan={8} align="center" sx={{ py: 3 }}>No estimates converted in this period</TableCell></TableRow>}
+            {all.length === 0 && <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3 }}>No estimates converted in this period</TableCell></TableRow>}
           </TableBody>
         </Table>
       </Box>
@@ -162,14 +160,14 @@ export function EstimateInsights({ tiles }: { tiles: NonNullable<DashboardSummar
           <Tile title="Follow-ups due" value={tiles.followUpsDue} tone={tiles.followUpsDue ? 'error.main' : undefined}
             sub={tiles.followUpsOverdue ? `${tiles.followUpsOverdue} overdue` : 'today and earlier'} to="/estimates?followUp=due" />
           <Tile title="Converted (6 months)" value={tiles.converted} tone="success.main" to="/estimates?status=CONVERTED" />
-          <Tile title="Conversion rate (6 months)" value={`${tiles.conversionRate}%`} sub="estimates that became job cards" />
+          <Tile title="Conversion rate (6 months)" value={`${tiles.conversionRate}%`} sub="estimates the customer accepted" />
         </Box>
       </Box>
 
       <Card>
         <CardContent>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 1 }}>
-            <Typography variant="h6" sx={{ flexGrow: 1 }}>Estimate to job card conversion</Typography>
+            <Typography variant="h6" sx={{ flexGrow: 1 }}>Estimate conversion</Typography>
             <TextField size="small" select value={months} onChange={(e) => { setMonths(Number(e.target.value)); setTab(0); }} sx={{ minWidth: 140 }}>
               {[3, 6, 12].map((m) => <MenuItem key={m} value={m}>Last {m} months</MenuItem>)}
             </TextField>

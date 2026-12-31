@@ -1,4 +1,4 @@
-export type NavGroup = 'Main' | 'Sales' | 'Stock' | 'Insight' | 'Staff' | 'Money' | 'My account' | 'Administration';
+export type NavGroup = 'Main' | 'Sales' | 'Service' | 'Insight' | 'Staff' | 'Money' | 'My account' | 'Administration';
 
 export interface NavItem {
   label: string;
@@ -17,13 +17,9 @@ export const NAV: NavItem[] = [
 
   { label: 'Customers', path: '/customers', icon: 'customers', group: 'Sales', module: 'customers' },
   { label: 'Estimates', path: '/estimates', icon: 'estimates', group: 'Sales', module: 'estimates' },
-  { label: 'Job Cards', path: '/invoices', icon: 'invoices', group: 'Sales', module: 'invoices' },
   { label: 'AMC contracts', path: '/amc', icon: 'amc', group: 'Sales', module: 'amc' },
 
-  { label: 'Spare parts', path: '/spares', icon: 'spares', group: 'Stock', module: 'spares' },
-  { label: 'Dealers', path: '/dealers', icon: 'dealers', group: 'Stock', module: 'dealers' },
-  { label: 'Purchase invoices', path: '/purchases', icon: 'purchases', group: 'Stock', module: 'purchases' },
-  { label: 'Service centres', path: '/service-centres', icon: 'centres', group: 'Stock', module: 'serviceCentres' },
+  { label: 'Service centres', path: '/service-centres', icon: 'centres', group: 'Service', module: 'serviceCentres' },
 
   { label: 'Customer ratings', path: '/ratings', icon: 'ratings', group: 'Insight', module: 'ratings' },
   { label: 'Reports', path: '/reports', icon: 'reports', group: 'Insight', module: 'reports' },
@@ -33,7 +29,6 @@ export const NAV: NavItem[] = [
   { label: 'Collected amount', path: '/collections', icon: 'wallet', group: 'Money', module: 'collections' },
   { label: 'Reimbursement', path: '/reimbursements', icon: 'claims', group: 'Money', module: 'reimbursements' },
 
-  { label: 'My job cards', path: '/my-invoices', icon: 'invoices', group: 'My account', module: 'myInvoices' },
   { label: 'My branches', path: '/my-branches', icon: 'branches', group: 'My account', module: 'myBranches' },
 
   { label: 'Users', path: '/users', icon: 'users', group: 'Administration', adminOnly: true },
