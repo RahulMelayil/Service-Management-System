@@ -4,15 +4,17 @@ import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, TextF
 import { useAuth } from '../auth/AuthContext';
 import { errorMessage } from '../api/client';
 import { AuthShell, PasswordField } from '../components/AuthShell';
+import { digits10, MOBILE_HINT, MOBILE_OK } from '../utils/phone';
 
 const REMEMBER_KEY = 'rememberedStaffLogin';
-const remembered = () => { try { return localStorage.getItem(REMEMBER_KEY) ?? ''; } catch { return ''; } };
+/** The mobile number kept by "Remember me". An email kept from before is ignored: only mobile numbers sign in now. */
+const remembered = () => { try { const v = localStorage.getItem(REMEMBER_KEY) ?? ''; return MOBILE_OK.test(v) ? v : ''; } catch { return ''; } };
 
 /** Staff sign-in. Customers have their own screen at /customer, where they can also create an account. */
 export default function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
-  const [username, setUsername] = useState(remembered);
+  const [mobile, setMobile] = useState(remembered);
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(() => remembered() !== '');
   const [error, setError] = useState('');
@@ -25,8 +27,8 @@ export default function LoginPage() {
     setBusy(true);
     setError('');
     try {
-      await login(username.trim(), password);
-      try { if (remember) localStorage.setItem(REMEMBER_KEY, username.trim()); else localStorage.removeItem(REMEMBER_KEY); } catch { /* storage unavailable */ }
+      await login(mobile, password);
+      try { if (remember) localStorage.setItem(REMEMBER_KEY, mobile); else localStorage.removeItem(REMEMBER_KEY); } catch { /* storage unavailable */ }
       navigate('/');
     } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
   };
@@ -36,10 +38,11 @@ export default function LoginPage() {
       description="Manage service requests, monitor tickets, and deliver exceptional customer support." secureNote="Authorized Personnel Only">
       {error && <Alert severity="error">{error}</Alert>}
       <Box component="form" onSubmit={signIn} sx={{ display: 'grid', gap: 2 }}>
-        <TextField label="Username / Employee ID" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" helperText="Your registered mobile number or email" required />
+        <TextField label="Mobile Number" type="tel" value={mobile} onChange={(e) => setMobile(digits10(e.target.value))} autoComplete="username" required
+          error={mobile !== '' && !MOBILE_OK.test(mobile)} helperText={mobile !== '' && !MOBILE_OK.test(mobile) ? MOBILE_HINT : 'Your registered 10-digit mobile number'} slotProps={{ htmlInput: { inputMode: 'numeric' } }} />
         <PasswordField label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         <FormControlLabel control={<Checkbox size="small" checked={remember} onChange={(e) => setRemember(e.target.checked)} />} label={<Typography variant="body2">Remember me</Typography>} sx={{ mt: -1 }} />
-        <Button type="submit" variant="contained" size="large" disabled={busy} sx={{ py: 1.4 }}>
+        <Button type="submit" variant="contained" size="large" disabled={busy || !MOBILE_OK.test(mobile)} sx={{ py: 1.4 }}>
           {busy ? <CircularProgress size={22} color="inherit" /> : 'Staff Sign In'}
         </Button>
       </Box>

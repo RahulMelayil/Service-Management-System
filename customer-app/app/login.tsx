@@ -37,9 +37,9 @@ export default function Login() {
 
         {mode === 'login' ? (
           <>
-            <Field label="Mobile or email" value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} />
+            <Field label="Mobile number (10 digits)" value={username} onChangeText={(v) => setUsername(v.replace(/\D/g, '').slice(0, 10))} keyboardType="phone-pad" />
             <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
-            <Btn title="Sign in" busy={busy} disabled={!username.trim() || password.length < 6} onPress={() => run(() => login(username.trim(), password))} />
+            <Btn title="Sign in" busy={busy} disabled={username.length !== 10 || password.length < 6} onPress={() => run(() => login(username, password))} />
             <Btn title="New customer? Create an account" outline onPress={() => switchMode('register')} />
           </>
         ) : (

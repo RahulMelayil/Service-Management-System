@@ -22,12 +22,9 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto) {
-    const username = dto.username.trim();
-    const user = await this.prisma.user.findFirst({
-      where: { OR: [{ mobile: username }, { email: username.toLowerCase() }] },
-    });
+    const user = await this.prisma.user.findUnique({ where: { mobile: dto.username } });
     const ok = user && user.isActive && (await bcrypt.compare(dto.password, user.passwordHash));
-    if (!ok) throw new UnauthorizedException('Invalid username or password');
+    if (!ok) throw new UnauthorizedException('Invalid mobile number or password');
     return this.issueTokens(user);
   }
 
