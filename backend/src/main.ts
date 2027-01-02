@@ -9,9 +9,6 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.set('trust proxy', 1);
-  app.use(json({ limit: '5mb' }));
-
-  app.setGlobalPrefix('api/v1');
 
   app.enableCors({
     origin: (
@@ -19,7 +16,13 @@ async function bootstrap() {
       'http://localhost:5173,https://rahulmelayil.github.io'
     ).split(',').map(origin => origin.trim()),
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   });
+
+  app.use(json({ limit: '5mb' }));
+
+  app.setGlobalPrefix('api/v1');
 
   app.useGlobalPipes(
     new ValidationPipe({
